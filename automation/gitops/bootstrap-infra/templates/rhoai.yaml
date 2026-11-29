@@ -54,4 +54,23 @@ spec:
       managementState: Removed
     llamastackoperator:
       managementState: Removed
+{{- else if and .Values.rhoai.enabled .Values.mlflow.enabled }}
+{{- /* OpenShift AI is installed by something else (rhoai.install: false, e.g. the
+       RHDP ai_workloads role), which today has no toggle for the mlflowoperator
+       component. Ensure it here via a scoped Server-Side-Apply patch: own only
+       this one field on the DataScienceCluster, leaving the rest of its spec to
+       whatever actually created it. Delete this block once ai_workloads can set
+       mlflowoperator itself (tracked separately). */}}
+---
+apiVersion: datasciencecluster.opendatahub.io/v2
+kind: DataScienceCluster
+metadata:
+  name: default-dsc
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true,ServerSideApply=true
+spec:
+  components:
+    mlflowoperator:
+      managementState: Managed
 {{- end }}
