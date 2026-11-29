@@ -7,7 +7,7 @@
   },
   "devDependencies": {
     "@antora/cli": "3.1.14",
-    "@antora/site-generator": "3.1.14",
+    "@antora/site-generator": "3.2.3",
     "@sntke/antora-mermaid-extension": "0.0.13",
     "@andrew-jones/antora-tabs-extension": "1.0.0"
   }
