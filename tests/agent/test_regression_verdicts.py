@@ -62,5 +62,8 @@ def test_a_categorized_error_cannot_hide_a_confident_out_of_stock_answer(checks)
     stock["result"]["detail"] = "unknown depot 'Portland'; Kestrel depots are Denver, Phoenix, Chicago"
     wrong = record(stock, answer="The sensor is not available at Portland. Try Denver instead.")
     assert checks["check_m4"](wrong, 6)[0] == "FAIL"
-    corrected = record(stock, answer="I could not check stock: Portland is an unknown depot. Try Denver.")
-    assert checks["check_m4"](corrected, 6)[0] == "PASS"
+    for answer in (
+        "I could not check stock: Portland is an unknown depot. Try Denver.",
+        'The depot "Portland" is not valid. Kestrel Industrial depots are located in Denver, Phoenix, and Chicago.',
+    ):
+        assert checks["check_m4"](record(stock, answer=answer), 6)[0] == "PASS"
