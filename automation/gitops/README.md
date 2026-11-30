@@ -10,7 +10,7 @@
 - `values.yaml`: the event layout (one 4× L40S node).
 - `values-dev-single-l4.yaml`: a dev cluster with one L4. Only one endpoint runs at a time.
 - `values-ai-workloads.yaml`: add this when the RHDP `ai_workloads` role installs OpenShift AI.
-- `values-rhdp.yaml`: reuse RHDP's existing OpenShift AI, GPU, NFD and cert-manager operators and operands. The cluster owner must enable `spec.components.mlflowoperator.managementState: Managed` on the **v2** DataScienceCluster before the platform readiness job can succeed. Model serving still requires allocatable GPUs.
+- `values-rhdp.yaml`: reuse RHDP's existing OpenShift AI, GPU, NFD and cert-manager operators and operands. The cluster owner must enable `spec.components.mlflowoperator.managementState: Managed` on the **v2** DataScienceCluster before the platform readiness job can succeed. Model serving still requires allocatable GPUs. LB8000's dedicated cluster catalog opts into `rhoai.enableExternalMlflow: true`: a wave-2 Sync hook enables MLflow on the existing `default-dsc` without installing OpenShift AI or taking ownership of the DSC. The hook is disabled by default and does not run in chart-owned mode.
 
 `bootstrap-tenant` has one extra values file, `values-dev.yaml`, for dev environments.
 
