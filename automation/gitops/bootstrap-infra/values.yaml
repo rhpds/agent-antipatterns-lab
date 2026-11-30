@@ -12,6 +12,7 @@ deployer:
 #     3  Job: wait for platform (DSC Ready, MLflow CRD, Gateway, GPUs allocatable)
 #     4  MLflow + Route, model-serving namespace + ServingRuntimes
 #     5  InferenceServices
+#     6  Managed Job: check live MLflow and model endpoints
 # All CRs carry SkipDryRunOnMissingResource because their CRDs arrive with the
 # operators installed earlier in the same sync.
 # ---------------------------------------------------------------------------
@@ -26,6 +27,10 @@ bootstrap:
     timeoutSeconds: 900
   waitForPlatform:
     enabled: true
+    timeoutSeconds: 1800
+  serviceReadiness:
+    enabled: true
+    # Allow for first GPU model image pulls and compilation.
     timeoutSeconds: 1800
 
 # Operator catalog defaults. Channels are ASSUMPTIONS to verify on the target

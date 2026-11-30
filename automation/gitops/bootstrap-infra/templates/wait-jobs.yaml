@@ -2,7 +2,7 @@
        does not wait for operators. These hook Jobs do the waiting. */ -}}
 {{- $wo := .Values.bootstrap.waitForOperators -}}
 {{- $wp := .Values.bootstrap.waitForPlatform -}}
-{{- if or $wo.enabled $wp.enabled }}
+{{- if or $wo.enabled $wp.enabled .Values.bootstrap.serviceReadiness.enabled }}
 ---
 apiVersion: v1
 kind: Namespace

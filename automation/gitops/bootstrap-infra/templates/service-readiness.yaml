@@ -1,0 +1,97 @@
+{{- $models := list -}}
+{{- if and .Values.rhoai.enabled .Values.gpu.enabled .Values.modelServing.enabled -}}
+  {{- range .Values.modelServing.endpoints -}}
+    {{- if gt (int .replicas) 0 -}}
+      {{- $models = append $models (printf "%s-predictor.%s.svc" .name $.Values.modelServing.namespace) -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- $mlflow := and .Values.rhoai.enabled .Values.mlflow.enabled -}}
+{{- if and .Values.bootstrap.serviceReadiness.enabled (or $mlflow $models) }}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: check-lab-services
+  namespace: {{ .Values.bootstrap.namespace }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "-20"
+{{- if $mlflow }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: check-lab-services
+  annotations:
+    argocd.argoproj.io/sync-wave: "-20"
+rules:
+  - apiGroups: ["mlflow.opendatahub.io"]
+    resources: ["mlflows"]
+    resourceNames: ["mlflow"]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: check-lab-services
+  annotations:
+    argocd.argoproj.io/sync-wave: "-20"
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: check-lab-services
+subjects:
+  - kind: ServiceAccount
+    name: check-lab-services
+    namespace: {{ .Values.bootstrap.namespace }}
+{{- end }}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: check-lab-services
+  namespace: {{ .Values.bootstrap.namespace }}
+  annotations:
+    # A managed Job (not a hook) contributes to Application health until it passes.
+    argocd.argoproj.io/sync-wave: "6"
+    argocd.argoproj.io/sync-options: Force=true,Replace=true
+spec:
+  activeDeadlineSeconds: {{ .Values.bootstrap.serviceReadiness.timeoutSeconds }}
+  backoffLimit: 0
+  template:
+    spec:
+      serviceAccountName: check-lab-services
+      restartPolicy: Never
+      containers:
+        - name: check-services
+          image: {{ .Values.bootstrap.cliImage }}
+          command: ["/bin/bash", "-c"]
+          args:
+            - |
+              set -euo pipefail
+              # Use the CLI image's Bash to make a bounded plain HTTP probe to vLLM.
+              model_ready() {
+                timeout 6 bash -c '
+                  exec 3<>"/dev/tcp/$1/8080" || exit 1
+                  printf "GET /v1/models HTTP/1.1\r\nHost: %s\r\nConnection: close\r\n\r\n" "$1" >&3
+                  read -r protocol status _ <&3 && [[ "$status" == 200 ]]
+                ' -- "$1"
+              }
+              while true; do
+                pending=()
+                {{- if $mlflow }}
+                available=$(oc --request-timeout=5s get mlflows.mlflow.opendatahub.io mlflow \
+                  -o 'jsonpath={.status.conditions[?(@.type=="Available")].status}' 2>/dev/null || true)
+                [[ "$available" == True ]] || pending+=(MLflow)
+                {{- end }}
+                for host in {{ join " " $models }}; do
+                  model_ready "$host" 2>/dev/null || pending+=("$host")
+                done
+                if [[ -z "${pending[*]:-}" ]]; then
+                  echo 'All enabled lab services are ready'
+                  exit 0
+                fi
+                echo "Waiting for: ${pending[*]}"
+                sleep 10
+              done
+{{- end }}
