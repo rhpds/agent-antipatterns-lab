@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import time
 
 import pytest
 
@@ -30,6 +31,67 @@ def oc(workshop, *args):
     result = command(["oc", "--kubeconfig", workshop["kubeconfig"], "--request-timeout=20s", *args])
     assert result.returncode == 0, "OpenShift read/check failed; inspect the selected workshop"
     return result.stdout
+
+
+INFRA_PATH = "automation/gitops/bootstrap-infra"
+TENANT_PATH = "automation/gitops/bootstrap-tenant"
+
+
+def app_readiness(document, participants, release):
+    """Return only the selected LB8000 apps and credential-free pending reasons."""
+    expected = {"bootstrap-infra": (INFRA_PATH, {"bootstrap-infra"})}
+    for user in participants:
+        guid = user.removeprefix("user-")
+        expected[user] = (TENANT_PATH, {f"bootstrap-{guid}", f"bootstrap-tenant-{guid}"})
+    selected, pending = [], []
+    for label, (path, names) in expected.items():
+        candidates = [app for app in document.get("items", [])
+                      if app.get("metadata", {}).get("name") in names
+                      and app.get("spec", {}).get("source", {}).get("path") == path]
+        if len(candidates) != 1:
+            pending.append(f"{label}: expected one Application, found {len(candidates)}")
+            continue
+        app = candidates[0]
+        selected.append(app)
+        status = app.get("status") or {}
+        sync = status.get("sync") or {}
+        health = (status.get("health") or {}).get("status", "Unknown")
+        revision = sync.get("revision")
+        phase = (status.get("operationState") or {}).get("phase")
+        if (sync.get("status") != "Synced" or health != "Healthy" or
+                revision != release or phase in {"Running", "Terminating", "Failed", "Error"}):
+            pending.append(f"{app['metadata']['name']}: sync={sync.get('status', 'Unknown')}, "
+                           f"health={health}, operation={phase or 'Unknown'}, expected revision={revision == release}")
+    return {"items": selected}, pending
+
+
+@pytest.fixture(scope="session")
+def synced_applications(workshop):
+    timeout = int(os.environ.get("LB8000_ARGO_WAIT_SECONDS", "1200"))
+    interval = int(os.environ.get("LB8000_ARGO_POLL_SECONDS", "15"))
+    assert timeout > 0 and interval > 0, "Argo wait and poll intervals must be positive"
+    deadline = time.monotonic() + timeout
+    while True:
+        try:
+            result = command(["oc", "--kubeconfig", workshop["kubeconfig"], "--request-timeout=10s",
+                              "get", "applications", "-n", "openshift-gitops", "-o", "json"], timeout=15)
+            if result.returncode != 0:
+                pending = ["Unable to list Argo CD Applications; check kubeconfig and RBAC"]
+            else:
+                selected, pending = app_readiness(json.loads(result.stdout), workshop["participants"], workshop["commit"])
+        except subprocess.TimeoutExpired:
+            pending = ["OpenShift API timed out while listing Argo CD Applications"]
+        if not pending:
+            break
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            pytest.fail(f"Argo CD was not ready after {timeout}s: " + "; ".join(pending), pytrace=False)
+        time.sleep(min(interval, remaining))
+
+    audit = command([sys.executable, str(ROOT / "automation/gitops/check-release.py"), "--applications", "-"],
+                    input=json.dumps(selected), cwd=ROOT)
+    assert audit.returncode == 0, audit.stderr
+    assert workshop["commit"][:12] in audit.stdout, "Applications do not select the tested release"
 
 
 def remote(workshop, participant, phase, *args, record_property=None):
@@ -58,22 +120,12 @@ def remote(workshop, participant, phase, *args, record_property=None):
 
 
 @pytest.mark.parametrize("slot", [0, 1])
-def test_readiness_means_participants_can_begin_the_lab(workshop, slot):
+def test_readiness_means_participants_can_begin_the_lab(workshop, synced_applications, slot):
     """Scenario: Readiness means participants can begin the lab"""
     participant = workshop["participants"][slot]
     namespace = participant + "-app"
     notebook = json.loads(oc(workshop, "get", "notebook", "kestrel-agent", "-n", namespace, "-o", "json"))
     assert notebook["metadata"]["annotations"]["opendatahub.io/username"] == participant
-    applications = oc(workshop, "get", "applications", "-n", "openshift-gitops", "-o", "json")
-    audit = command([sys.executable, str(ROOT / "automation/gitops/check-release.py"), "--applications", "-"],
-                    input=applications, cwd=ROOT)
-    assert audit.returncode == 0, audit.stderr
-    assert workshop["commit"][:12] in audit.stdout, "Applications do not select the tested release"
-    selected = [app for app in json.loads(applications)["items"] if app.get("spec", {}).get("source", {}).get("path")
-                in ("automation/gitops/bootstrap-infra", "automation/gitops/bootstrap-tenant")]
-    # Assertions may print their operands. Never expose credential-bearing App values.
-    states = [(app["metadata"]["name"], app["status"]["sync"]["status"], app["status"]["health"]["status"]) for app in selected]
-    assert len(states) == 3 and all(sync == "Synced" and health == "Healthy" for _, sync, health in states), "All three lab Applications must be Synced and Healthy"
     pod = json.loads(oc(workshop, "get", "pod", "kestrel-agent-0", "-n", namespace, "-o", "json"))
     assert any(c["type"] == "Ready" and c["status"] == "True" for c in pod["status"]["conditions"])
     assert oc(workshop, "auth", "can-i", "get", "notebooks", "--as", participant, "-n", namespace).strip() == "yes"
@@ -82,7 +134,7 @@ def test_readiness_means_participants_can_begin_the_lab(workshop, slot):
 
 @pytest.mark.parametrize("module", range(1, 7), ids=lambda n: f"module-{n:02d}")
 @pytest.mark.parametrize("slot", [0, 1])
-def test_every_module_works_through_the_participant_instructions(workshop, slot, module, record_property):
+def test_every_module_works_through_the_participant_instructions(workshop, synced_applications, slot, module, record_property):
     """Scenario: Every module works through the participant instructions"""
     participant = workshop["participants"][slot]
     evidence = remote(workshop, participant, "module", module, record_property=record_property)

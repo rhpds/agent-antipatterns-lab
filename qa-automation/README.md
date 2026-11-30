@@ -2,7 +2,7 @@
 
 The fast `tests/agent` suite uses a mock model and a real disposable pgvector database. It needs no LLM or GPU. Live acceptance is separate: it uses two real workbenches, the deployed model endpoints, pgvector and MLflow. Verdicts come from recorded behavior, without an LLM judge.
 
-Use a dedicated freshly provisioned workshop with two participants. Notebook runs use isolated local clones on the workbench PVC; participant edits are preserved. Executed notebooks stay on the PVC and their paths are returned as evidence.
+Use a dedicated freshly provisioned workshop with at least two participants; select exactly two for testing. Notebook runs use isolated local clones on the workbench PVC; participant edits are preserved. Executed notebooks stay on the PVC and their paths are returned as evidence.
 
 ## Run
 
@@ -25,7 +25,7 @@ For readiness without executing notebooks:
 .venv/bin/python qa-automation/run.py --output .cache/live-healthcheck --readiness-only
 ```
 
-The Ansible `healthcheck.yml` and `e2e.yml` playbooks invoke the same entry point and inherit these selectors. Set `lab_evidence_dir` to change their output directory. Readiness success does not certify module completion.
+The Ansible `healthcheck.yml` and `e2e.yml` playbooks invoke the same entry point and inherit these selectors. Set `lab_evidence_dir` to change their output directory. Both modes first poll Argo CD for `bootstrap-infra` and the two selected participants’ tenant Applications. The gate requires `Synced` and `Healthy` at `LB8000_RELEASE`, with no running or failed sync operation. Additional tenants do not block the selected pair. It waits up to 20 minutes, polling every 15 seconds; override the positive second values with `LB8000_ARGO_WAIT_SECONDS` and `LB8000_ARGO_POLL_SECONDS`. On timeout it reports the last app states without exposing Helm values. Readiness success does not certify module completion.
 
 ## Evidence and review
 

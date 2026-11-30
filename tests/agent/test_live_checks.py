@@ -6,7 +6,57 @@ import subprocess
 import sys
 from types import SimpleNamespace
 
+import pytest
+
 from conftest import REPO
+
+
+def test_argo_wait_retries_until_selected_apps_are_ready(monkeypatch):
+    workshop_test = runpy.run_path(str(REPO / "tests/e2e/test_workshop.py"))
+    release = "a" * 40
+    participants = ["user-alpha", "user-beta"]
+
+    def app(name, chart, *, revision=release, phase="Succeeded"):
+        return {"metadata": {"name": name},
+                "spec": {"source": {"path": f"automation/gitops/bootstrap-{chart}"}},
+                "status": {"sync": {"status": "Synced", "revision": revision},
+                           "health": {"status": "Healthy"}, "operationState": {"phase": phase}}}
+
+    infra = app("bootstrap-infra", "infra")
+    alpha = app("bootstrap-alpha", "tenant")
+    beta = app("bootstrap-tenant-beta", "tenant")
+    extra = app("bootstrap-other", "tenant", phase="Failed")
+    not_ready = {"items": [infra, app("bootstrap-alpha", "tenant", revision="b" * 40),
+                           app("bootstrap-tenant-beta", "tenant", phase="Running"), extra]}
+    ready = {"items": [infra, alpha, beta, extra]}
+    _, problems = workshop_test["app_readiness"](not_ready, participants, release)
+    assert len(problems) == 2 and "bootstrap-other" not in " ".join(problems)
+    snapshots = iter([not_ready, ready])
+    delays = []
+
+    def run(args, **kwargs):
+        if args[0] == "oc":
+            return SimpleNamespace(returncode=0, stdout=json.dumps(next(snapshots)))
+        names = [a["metadata"]["name"] for a in json.loads(kwargs["input"])["items"]]
+        assert set(names) == {"bootstrap-infra", "bootstrap-alpha", "bootstrap-tenant-beta"}
+        return SimpleNamespace(returncode=0, stdout=release[:12], stderr="")
+
+    monkeypatch.setenv("LB8000_ARGO_WAIT_SECONDS", "20")
+    monkeypatch.setenv("LB8000_ARGO_POLL_SECONDS", "2")
+    monkeypatch.setattr(workshop_test["time"], "sleep", delays.append)
+    monkeypatch.setattr(subprocess, "run", run)
+    workshop_test["synced_applications"].__wrapped__({"participants": participants, "commit": release, "kubeconfig": "unused"})
+    assert delays == [2]
+
+
+def test_argo_wait_reports_missing_apps_after_timeout(monkeypatch):
+    workshop_test = runpy.run_path(str(REPO / "tests/e2e/test_workshop.py"))
+    ticks = iter([100, 102])
+    monkeypatch.setenv("LB8000_ARGO_WAIT_SECONDS", "1")
+    monkeypatch.setattr(workshop_test["time"], "monotonic", lambda: next(ticks))
+    monkeypatch.setattr(subprocess, "run", lambda *_a, **_kw: SimpleNamespace(returncode=0, stdout='{"items": []}'))
+    with pytest.raises(pytest.fail.Exception, match=r"after 1s: bootstrap-infra: expected one Application, found 0"):
+        workshop_test["synced_applications"].__wrapped__({"participants": ["user-alpha", "user-beta"], "commit": "a" * 40, "kubeconfig": "unused"})
 
 
 def test_live_checks_without_environment_write_failure_report(tmp_path):
