@@ -63,7 +63,7 @@ def test_argo_wait_reports_missing_apps_after_timeout(monkeypatch):
 
 
 @pytest.mark.parametrize("mode, expected", [("healthcheck", []), ("e2e", list(range(1, 7))), ("e2e", [3])])
-def test_showroom_qa_uses_only_current_participant(monkeypatch, mode, expected):
+def test_showroom_qa_uses_only_current_participant(monkeypatch, capsys, mode, expected):
     qa = REPO / "qa-automation"
     monkeypatch.syspath_prepend(str(qa))
     import argo_wait
@@ -85,7 +85,8 @@ def test_showroom_qa_uses_only_current_participant(monkeypatch, mode, expected):
             data = {"status": {"conditions": [{"type": "Ready", "status": "True"}]}}
         else:
             assert "exec" in args and args[args.index("-") + 2] == release
-            data = {"status": "PASS", "services": ["models", "pgvector", "mlflow"]}
+            data = {"status": "PASS", "checks": ["qwen3-8b-a: HTTP 200", "qwen3-8b-b: HTTP 200",
+                                                  "pgvector: 12 bulletin passages", "MLflow: authenticated experiment search succeeded"]}
             if "module" in args:
                 number = int(args[-1])
                 calls.append(number)
@@ -101,6 +102,11 @@ def test_showroom_qa_uses_only_current_participant(monkeypatch, mode, expected):
     monkeypatch.setattr(sys, "argv", argv)
     assert runpy.run_path(str(qa / "showroom-run.py"))["main"]() == 0
     assert calls == expected
+    if mode == "healthcheck":
+        output = capsys.readouterr().out
+        for detail in ("owner user-abc12, pod Ready", "qwen3-8b-a: HTTP 200", "qwen3-8b-b: HTTP 200",
+                       "pgvector: 12 bulletin passages", "MLflow: authenticated experiment search succeeded"):
+            assert detail in output
 
 
 def test_load_stage_really_overlaps_participants():

@@ -67,7 +67,9 @@ def main():
             print(f"{label}: PASS ({evidence['executed_cells']} code cells, "
                   f"{time.monotonic() - started:.1f}s, artifact: {evidence['artifact']})", flush=True)
         else:
-            print(f"{label}: PASS ({', '.join(evidence['services'])})", flush=True)
+            print(f"{label}: PASS (checkout matches {revision})", flush=True)
+            for detail in evidence["checks"]:
+                print(f"  PASS: {detail}", flush=True)
 
     try:
         revision = args.release
@@ -84,6 +86,7 @@ def main():
             pod = kubernetes("get", "pod", "kestrel-agent-0", "-o", "json")
             if not any(c["type"] == "Ready" and c["status"] == "True" for c in pod["status"].get("conditions", [])):
                 raise CheckFailed("The workbench pod is not ready")
+            print(f"Participant workbench: PASS (owner {user}, pod Ready)", flush=True)
             check("readiness", revision)
         # The workbench helper always verifies its checkout against this revision.
         if args.phase == "e2e":
