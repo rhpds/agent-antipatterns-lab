@@ -33,7 +33,27 @@ In Showroom dev mode, use the **Healthcheck** and **E2E** buttons. The runtime r
 
 If Argo is healthy but an existing workbench still has the previous release on its PVC, both paths fail rather than certifying stale content. Use a freshly provisioned workshop for release acceptance; these checks do not replace or delete participant files.
 
-## Concurrent student load test
+## Load test through each student's Showroom URL
+
+Use the same endpoints as the Showroom buttons. Give each load-test worker a different QA participant’s Showroom base URL and any authentication required by the deployment. Wait for that participant's healthcheck to pass before starting their E2E; run the separate participants in parallel. Each E2E stream runs all six notebooks on that participant's workbench. Do not automatically retry a streaming GET: reconnecting can start another run.
+
+```bash
+set -e
+for stage in healthcheck e2e; do
+  log="${stage}.sse"
+  curl --fail-with-body --silent --show-error --no-buffer --max-time 7200 \
+    --header 'Accept: text/event-stream' "${SHOWROOM_URL%/}/stream/qa/${stage}" > "$log"
+  grep -qx 'data: __DONE__' "$log"
+  grep -Fq 'Completed successfully!' "$log"
+  if [ "$stage" = e2e ]; then
+    for module in 1 2 3 4 5 6; do grep -Fq "Module $module: PASS" "$log"; done
+  fi
+done
+```
+
+HTTP 200 and `__DONE__` alone only mean the stream completed; a failed playbook also sends them. Keep separate logs for each participant plus request timing in the load harness.
+
+## Concurrent student load test from an operator workstation
 
 On a dedicated cluster, use pre-provisioned QA participants whose workbenches and Argo apps match the release. The load runner starts each module for up to `--concurrency` students at once and waits for the whole wave before starting the next module. It saves each participant’s pass/fail/timeout, wall-clock time, and evidence path per module. Start with two; set concurrency to the expected class size only after provisioning that many QA workbenches. This exercises the student notebooks and backend services, not browser login or Showroom navigation.
 
