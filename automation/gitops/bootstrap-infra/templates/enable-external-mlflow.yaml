@@ -1,0 +1,87 @@
+{{- if and .Values.rhoai.enabled (not .Values.rhoai.install) .Values.rhoai.enableExternalMlflow .Values.mlflow.enabled }}
+{{- if not .Values.bootstrap.waitForPlatform.enabled }}
+{{- fail "rhoai.enableExternalMlflow requires bootstrap.waitForPlatform.enabled" }}
+{{- end }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: bootstrap-enable-mlflow
+  namespace: {{ .Values.bootstrap.namespace }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "-20"
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: bootstrap-enable-mlflow
+  annotations:
+    argocd.argoproj.io/sync-wave: "-20"
+rules:
+  - apiGroups: ["datasciencecluster.opendatahub.io"]
+    resources: ["datascienceclusters"]
+    resourceNames: ["default-dsc"]
+    verbs: ["get", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: bootstrap-enable-mlflow
+  annotations:
+    argocd.argoproj.io/sync-wave: "-20"
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: bootstrap-enable-mlflow
+subjects:
+  - kind: ServiceAccount
+    name: bootstrap-enable-mlflow
+    namespace: {{ .Values.bootstrap.namespace }}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: enable-external-mlflow
+  namespace: {{ .Values.bootstrap.namespace }}
+  annotations:
+    argocd.argoproj.io/hook: Sync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+    argocd.argoproj.io/sync-wave: "2"
+spec:
+  activeDeadlineSeconds: 300
+  backoffLimit: 0
+  template:
+    spec:
+      serviceAccountName: bootstrap-enable-mlflow
+      restartPolicy: Never
+      containers:
+        - name: enable-mlflow
+          image: {{ .Values.bootstrap.cliImage }}
+          command: ["/bin/bash", "-c"]
+          args:
+            - |
+              set -euo pipefail
+              dsc=datascienceclusters.v2.datasciencecluster.opendatahub.io
+              state='{.spec.components.mlflowoperator.managementState}'
+              ready=false
+              for _ in $(seq 1 24); do
+                if current=$(oc --request-timeout=5s get "$dsc" default-dsc -o "jsonpath=$state" 2>/dev/null); then
+                  ready=true
+                  break
+                fi
+                sleep 5
+              done
+              if [ "$ready" != true ]; then
+                echo 'Cannot read the externally installed v2 DataScienceCluster default-dsc' >&2
+                exit 1
+              fi
+              if [ "$current" != Managed ]; then
+                current=$(oc --request-timeout=10s patch "$dsc" default-dsc --type=merge \
+                  -p '{"spec":{"components":{"mlflowoperator":{"managementState":"Managed"}}}}' \
+                  -o "jsonpath=$state")
+              fi
+              if [ "$current" != Managed ]; then
+                echo 'The v2 DataScienceCluster did not retain mlflowoperator=Managed' >&2
+                exit 1
+              fi
+              echo 'default-dsc: mlflowoperator=Managed'
+{{- end }}

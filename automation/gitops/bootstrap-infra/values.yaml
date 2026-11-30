@@ -70,6 +70,9 @@ rhoai:
   # DSCInitialization and DataScienceCluster. Set false when the RHDP ai_workloads role
   # installs it (values-ai-workloads.yaml); the chart then builds on that install.
   install: true
+  # Opt in only on dedicated lab clusters whose external DSC leaves MLflow unset.
+  # A Sync hook patches only default-dsc's MLflow management state before readiness.
+  enableExternalMlflow: false
   # DataScienceCluster components the lab needs Managed, checked by wait-for-platform
   # whoever installed OpenShift AI (mlflowoperator is added when mlflow.enabled).
   requiredComponents: [dashboard, workbenches, kserve]
