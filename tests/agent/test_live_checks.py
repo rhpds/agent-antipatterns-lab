@@ -62,8 +62,8 @@ def test_argo_wait_reports_missing_apps_after_timeout(monkeypatch):
         workshop_test["synced_applications"].__wrapped__({"participants": ["user-alpha", "user-beta"], "commit": "a" * 40, "kubeconfig": "unused"})
 
 
-@pytest.mark.parametrize("mode, expected", [("healthcheck", []), ("e2e", list(range(1, 7)))])
-def test_showroom_qa_uses_only_current_participant(monkeypatch, mode, expected):
+@pytest.mark.parametrize("mode, expected", [("healthcheck", []), ("e2e", list(range(1, 7))), ("e2e", [3])])
+def test_showroom_qa_uses_only_current_participant(monkeypatch, capsys, mode, expected):
     qa = REPO / "qa-automation"
     monkeypatch.syspath_prepend(str(qa))
     import argo_wait
@@ -71,19 +71,22 @@ def test_showroom_qa_uses_only_current_participant(monkeypatch, mode, expected):
     calls = []
 
     def wait(kubeconfig, participants, expected_release, **kwargs):
-        assert expected_release is None
+        assert expected != [3] and expected_release is None
         assert kubeconfig == "/tmp/runner-config" and participants == ["user-abc12"]
         return {}, release
 
     def run(args, **kwargs):
         assert args[args.index("-n") + 1] == "user-abc12-app"
+        if expected == [3]:
+            assert "exec" in args and "module" in args
         if "notebook" in args:
             data = {"metadata": {"annotations": {"opendatahub.io/username": "user-abc12"}}}
         elif "pod" in args:
             data = {"status": {"conditions": [{"type": "Ready", "status": "True"}]}}
         else:
             assert "exec" in args and args[args.index("-") + 2] == release
-            data = {"status": "PASS", "services": ["models", "pgvector", "mlflow"]}
+            data = {"status": "PASS", "checks": ["qwen3-8b-a: HTTP 200", "qwen3-8b-b: HTTP 200",
+                                                  "pgvector: 12 bulletin passages", "MLflow: authenticated experiment search succeeded"]}
             if "module" in args:
                 number = int(args[-1])
                 calls.append(number)
@@ -93,9 +96,17 @@ def test_showroom_qa_uses_only_current_participant(monkeypatch, mode, expected):
 
     monkeypatch.setattr(argo_wait, "wait_for_apps", wait)
     monkeypatch.setattr(subprocess, "run", run)
-    monkeypatch.setattr(sys, "argv", ["showroom-run.py", mode, "--guid", "abc12", "--kubeconfig", "/tmp/runner-config"])
+    argv = ["showroom-run.py", mode, "--guid", "abc12", "--kubeconfig", "/tmp/runner-config"]
+    if expected == [3]:
+        argv += ["--module", "3", "--after-readiness", "--release", release]
+    monkeypatch.setattr(sys, "argv", argv)
     assert runpy.run_path(str(qa / "showroom-run.py"))["main"]() == 0
     assert calls == expected
+    if mode == "healthcheck":
+        output = capsys.readouterr().out
+        for detail in ("owner user-abc12, pod Ready", "qwen3-8b-a: HTTP 200", "qwen3-8b-b: HTTP 200",
+                       "pgvector: 12 bulletin passages", "MLflow: authenticated experiment search succeeded"):
+            assert detail in output
 
 
 def test_load_stage_really_overlaps_participants():

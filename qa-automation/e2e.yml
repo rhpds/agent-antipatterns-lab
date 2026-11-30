@@ -4,28 +4,53 @@
   connection: local
   gather_facts: false
   tasks:
-    - name: Run all six modules for this Showroom participant
-      ansible.builtin.command:
-        argv:
-          - "{{ ansible_playbook_python }}"
-          - "{{ playbook_dir }}/showroom-run.py"
-          - e2e
-          - --kubeconfig
-          - "{{ k8s_kubeconfig }}"
-          - --guid
-          - "{{ guid | default('') }}"
-          - --wait-seconds
-          - "{{ lab_argo_wait_seconds | default(1200) | string }}"
-          - --poll-seconds
-          - "{{ lab_argo_poll_seconds | default(15) | string }}"
-      register: showroom_qa
+    - name: Run Showroom E2E one module at a time
       when: k8s_kubeconfig is defined
-      changed_when: false
+      block:
+        - name: Wait for this participant's workbench and capture the tested release
+          ansible.builtin.command:
+            argv:
+              - "{{ ansible_playbook_python }}"
+              - "{{ playbook_dir }}/showroom-run.py"
+              - healthcheck
+              - --kubeconfig
+              - "{{ k8s_kubeconfig }}"
+              - --guid
+              - "{{ guid | default('') }}"
+              - --wait-seconds
+              - "{{ lab_argo_wait_seconds | default(1200) | string }}"
+              - --poll-seconds
+              - "{{ lab_argo_poll_seconds | default(15) | string }}"
+          register: e2e_readiness
+          changed_when: false
 
-    - name: Show participant QA results
-      ansible.builtin.debug:
-        var: showroom_qa.stdout_lines
-      when: k8s_kubeconfig is defined
+        - name: Show readiness results
+          ansible.builtin.debug:
+            var: e2e_readiness.stdout_lines
+
+        - name: Prepare per-module results
+          ansible.builtin.set_fact:
+            e2e_release_matches: "{{ e2e_readiness.stdout | regex_findall('(?m)^Argo CD: Synced and Healthy at ([0-9a-f]{40})$') }}"
+            e2e_module_failures: []
+
+        - name: Require exactly one tested release
+          ansible.builtin.assert:
+            that: e2e_release_matches | length == 1
+            fail_msg: "Readiness did not report exactly one GitOps release commit"
+            quiet: true
+
+        # Dynamic includes let each module's output reach SSE before the next starts.
+        - name: Run and report each notebook module in order
+          ansible.builtin.include_tasks: tasks/e2e-module.yml
+          loop: [1, 2, 3, 4, 5, 6]
+          loop_control:
+            loop_var: lab_module
+
+        - name: Require all six notebook modules to pass
+          ansible.builtin.assert:
+            that: e2e_module_failures | length == 0
+            fail_msg: "Failed E2E modules: {{ e2e_module_failures | join(', ') }}"
+            success_msg: All six E2E modules passed
 
     - name: Execute two-participant live acceptance and write module evidence
       ansible.builtin.command:

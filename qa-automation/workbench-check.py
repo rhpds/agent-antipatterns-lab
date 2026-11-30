@@ -6,6 +6,7 @@ only verdicts and paths return to the coordinator. Participant edits stay untouc
 import contextlib
 import io
 import json
+import os
 import re
 from pathlib import Path
 import subprocess
@@ -22,17 +23,37 @@ def git(*args, cwd=REPO):
 
 
 def readiness():
-    for endpoint in ("a", "b"):
-        url = f"http://qwen3-8b-{endpoint}-predictor.llm-serving.svc:8080/v1/models"
-        with urllib.request.urlopen(url, timeout=30) as response:
-            assert json.load(response)["data"], "Serving endpoint has no model"
+    # Don't let an absent tracking URL silently fall back to a local MLflow store.
+    assert os.environ.get("MLFLOW_TRACKING_URI", "").startswith(("http://", "https://")), "MLflow tracking URI was not injected into the workbench"
+    assert os.environ.get("MLFLOW_TRACKING_AUTH"), "MLflow workspace authentication was not injected into the workbench"
+    checks = []
+    for endpoint in ("qwen3-8b-a", "qwen3-8b-b"):
+        url = f"http://{endpoint}-predictor.llm-serving.svc:8080/v1/models"
+        try:
+            with urllib.request.urlopen(url, timeout=20) as response:
+                models = json.load(response).get("data", [])
+                assert models, f"{endpoint} returned no models"
+                checks.append(f"{endpoint}: HTTP {response.status}; {len(models)} model(s) advertised")
+        except (OSError, ValueError) as error:
+            raise AssertionError(f"{endpoint} model endpoint check failed ({type(error).__name__})") from None
     import psycopg
-    with psycopg.connect(connect_timeout=10) as connection:
-        assert connection.execute("SELECT count(*) FROM bulletins").fetchone()[0] >= 12, "Bulletin corpus is incomplete"
+    try:
+        with psycopg.connect(connect_timeout=10, options="-c statement_timeout=5000") as connection:
+            version = connection.execute("SELECT extversion FROM pg_extension WHERE extname = 'vector'").fetchone()
+            count = connection.execute("SELECT count(*) FROM bulletins").fetchone()[0]
+    except psycopg.Error as error:
+        raise AssertionError(f"pgvector corpus query failed ({type(error).__name__})") from None
+    assert version, "pgvector extension is missing"
+    assert count >= 12, f"Bulletin corpus is incomplete: found {count}, need at least 12"
+    checks.append(f"pgvector {version[0]}: {count} bulletin passages (minimum 12)")
     from mlflow import MlflowClient
     # Authenticate and query the participant workspace without creating an experiment.
-    MlflowClient().search_experiments(max_results=1)
-    return {"services": ["models", "pgvector", "mlflow"]}
+    try:
+        MlflowClient().search_experiments(max_results=1)
+    except Exception as error:
+        raise AssertionError(f"MLflow workspace query failed ({type(error).__name__})") from None
+    checks.append("MLflow: authenticated experiment search succeeded")
+    return {"services": ["models", "pgvector", "mlflow"], "checks": checks}
 
 
 STRICT_SHELL = '''
