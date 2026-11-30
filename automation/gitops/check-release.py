@@ -20,10 +20,12 @@ REQUIRED = [
 ]
 
 
-def resolve(ref):
+def resolve(ref, *, prefer_origin=False):
     if not isinstance(ref, str) or not ref.strip():
         raise ValueError("selected revision is required")
-    for candidate in (ref, "origin/" + ref):
+    # Argo and the workbench clone the remote ref, not a possibly stale local branch.
+    candidates = ("refs/remotes/origin/" + ref, ref) if prefer_origin and ref != "HEAD" else (ref, "origin/" + ref)
+    for candidate in candidates:
         result = subprocess.run(
             ["git", "rev-parse", "--verify", "--end-of-options", candidate + "^{commit}"],
             cwd=ROOT, capture_output=True, text=True,
@@ -33,8 +35,8 @@ def resolve(ref):
     raise ValueError("selected revision is unavailable; fetch origin and verify the ref")
 
 
-def check_release(ref):
-    commit = resolve(ref)
+def check_release(ref, *, prefer_origin=False):
+    commit = resolve(ref, prefer_origin=prefer_origin)
     paths = set(subprocess.check_output(
         ["git", "ls-tree", "-r", "--name-only", commit], cwd=ROOT, text=True,
     ).splitlines())
@@ -67,7 +69,7 @@ def check_applications(document):
         path = source.get("path", "")
         if path not in ("automation/gitops/bootstrap-infra", "automation/gitops/bootstrap-tenant"):
             continue
-        commit = check_release(source.get("targetRevision", ""))
+        commit = check_release(source.get("targetRevision", ""), prefer_origin=True)
         settings = source.get("helm", {})
         runtime_ref = None
         for value_file in ["values.yaml", *settings.get("valueFiles", [])]:
@@ -96,7 +98,7 @@ def check_applications(document):
                    for prefix in ("refs/heads/", "refs/remotes/origin/", "refs/tags/")):
             raise ValueError("labRepoRef must be a fetched branch or tag usable by git clone --branch")
         try:
-            runtime_commit = resolve(runtime_ref)
+            runtime_commit = resolve(runtime_ref, prefer_origin=True)
         except ValueError:
             raise ValueError("labRepoRef is unavailable; fetch origin and verify the runtime ref") from None
         if runtime_commit != commit:

@@ -4,6 +4,29 @@
   connection: local
   gather_facts: false
   tasks:
+    - name: Run readiness checks for this Showroom participant
+      ansible.builtin.command:
+        argv:
+          - "{{ ansible_playbook_python }}"
+          - "{{ playbook_dir }}/showroom-run.py"
+          - healthcheck
+          - --kubeconfig
+          - "{{ k8s_kubeconfig }}"
+          - --guid
+          - "{{ guid | default('') }}"
+          - --wait-seconds
+          - "{{ lab_argo_wait_seconds | default(1200) | string }}"
+          - --poll-seconds
+          - "{{ lab_argo_poll_seconds | default(15) | string }}"
+      register: showroom_qa
+      when: k8s_kubeconfig is defined
+      changed_when: false
+
+    - name: Show participant QA results
+      ansible.builtin.debug:
+        var: showroom_qa.stdout_lines
+      when: k8s_kubeconfig is defined
+
     - name: Check both participant workbenches and real lab services
       ansible.builtin.command:
         argv:
@@ -12,4 +35,5 @@
           - --readiness-only
           - --output
           - "{{ lab_evidence_dir | default(playbook_dir + '/../.cache/live-healthcheck') }}"
+      when: k8s_kubeconfig is not defined
       changed_when: false
