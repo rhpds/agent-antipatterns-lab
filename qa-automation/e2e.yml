@@ -3,9 +3,16 @@
   hosts: localhost
   connection: local
   gather_facts: false
+  pre_tasks:
+    - name: Require Showroom participant credentials
+      ansible.builtin.assert:
+        that:
+          - guid | default('') | length > 0
+          - k8s_kubeconfig | default('') | length > 0
+        fail_msg: This playbook requires a Showroom participant guid and kubeconfig.
+        quiet: true
   tasks:
     - name: Run Showroom E2E one module at a time
-      when: k8s_kubeconfig is defined
       block:
         - name: Wait for this participant's workbench and capture the tested release
           ansible.builtin.command:
@@ -16,7 +23,7 @@
               - --kubeconfig
               - "{{ k8s_kubeconfig }}"
               - --guid
-              - "{{ guid | default('') }}"
+              - "{{ guid }}"
               - --wait-seconds
               - "{{ lab_argo_wait_seconds | default(1200) | string }}"
               - --poll-seconds
@@ -51,13 +58,3 @@
             that: e2e_module_failures | length == 0
             fail_msg: "Failed E2E modules: {{ e2e_module_failures | join(', ') }}"
             success_msg: All six E2E modules passed
-
-    - name: Execute two-participant live acceptance and write module evidence
-      ansible.builtin.command:
-        argv:
-          - "{{ ansible_playbook_python }}"
-          - "{{ playbook_dir }}/run.py"
-          - --output
-          - "{{ lab_evidence_dir | default(playbook_dir + '/../.cache/live-e2e') }}"
-      when: k8s_kubeconfig is not defined
-      changed_when: false
