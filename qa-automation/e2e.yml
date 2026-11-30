@@ -4,6 +4,29 @@
   connection: local
   gather_facts: false
   tasks:
+    - name: Run all six modules for this Showroom participant
+      ansible.builtin.command:
+        argv:
+          - "{{ ansible_playbook_python }}"
+          - "{{ playbook_dir }}/showroom-run.py"
+          - e2e
+          - --kubeconfig
+          - "{{ k8s_kubeconfig }}"
+          - --guid
+          - "{{ guid | default('') }}"
+          - --wait-seconds
+          - "{{ lab_argo_wait_seconds | default(1200) | string }}"
+          - --poll-seconds
+          - "{{ lab_argo_poll_seconds | default(15) | string }}"
+      register: showroom_qa
+      when: k8s_kubeconfig is defined
+      changed_when: false
+
+    - name: Show participant QA results
+      ansible.builtin.debug:
+        var: showroom_qa.stdout_lines
+      when: k8s_kubeconfig is defined
+
     - name: Execute two-participant live acceptance and write module evidence
       ansible.builtin.command:
         argv:
@@ -11,4 +34,5 @@
           - "{{ playbook_dir }}/run.py"
           - --output
           - "{{ lab_evidence_dir | default(playbook_dir + '/../.cache/live-e2e') }}"
+      when: k8s_kubeconfig is not defined
       changed_when: false

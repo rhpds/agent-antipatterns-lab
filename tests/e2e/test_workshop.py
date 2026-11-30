@@ -8,11 +8,12 @@ import os
 from pathlib import Path
 import subprocess
 import sys
-import time
 
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "qa-automation"))
+from argo_wait import wait_for_apps
 
 
 def command(args, **kwargs):
@@ -33,60 +34,14 @@ def oc(workshop, *args):
     return result.stdout
 
 
-INFRA_PATH = "automation/gitops/bootstrap-infra"
-TENANT_PATH = "automation/gitops/bootstrap-tenant"
-
-
-def app_readiness(document, participants, release):
-    """Return only the selected LB8000 apps and credential-free pending reasons."""
-    expected = {"bootstrap-infra": (INFRA_PATH, {"bootstrap-infra"})}
-    for user in participants:
-        guid = user.removeprefix("user-")
-        expected[user] = (TENANT_PATH, {f"bootstrap-{guid}", f"bootstrap-tenant-{guid}"})
-    selected, pending = [], []
-    for label, (path, names) in expected.items():
-        candidates = [app for app in document.get("items", [])
-                      if app.get("metadata", {}).get("name") in names
-                      and app.get("spec", {}).get("source", {}).get("path") == path]
-        if len(candidates) != 1:
-            pending.append(f"{label}: expected one Application, found {len(candidates)}")
-            continue
-        app = candidates[0]
-        selected.append(app)
-        status = app.get("status") or {}
-        sync = status.get("sync") or {}
-        health = (status.get("health") or {}).get("status", "Unknown")
-        revision = sync.get("revision")
-        phase = (status.get("operationState") or {}).get("phase")
-        if (sync.get("status") != "Synced" or health != "Healthy" or
-                revision != release or phase in {"Running", "Terminating", "Failed", "Error"}):
-            pending.append(f"{app['metadata']['name']}: sync={sync.get('status', 'Unknown')}, "
-                           f"health={health}, operation={phase or 'Unknown'}, expected revision={revision == release}")
-    return {"items": selected}, pending
-
-
 @pytest.fixture(scope="session")
 def synced_applications(workshop):
-    timeout = int(os.environ.get("LB8000_ARGO_WAIT_SECONDS", "1200"))
-    interval = int(os.environ.get("LB8000_ARGO_POLL_SECONDS", "15"))
-    assert timeout > 0 and interval > 0, "Argo wait and poll intervals must be positive"
-    deadline = time.monotonic() + timeout
-    while True:
-        try:
-            result = command(["oc", "--kubeconfig", workshop["kubeconfig"], "--request-timeout=10s",
-                              "get", "applications", "-n", "openshift-gitops", "-o", "json"], timeout=15)
-            if result.returncode != 0:
-                pending = ["Unable to list Argo CD Applications; check kubeconfig and RBAC"]
-            else:
-                selected, pending = app_readiness(json.loads(result.stdout), workshop["participants"], workshop["commit"])
-        except subprocess.TimeoutExpired:
-            pending = ["OpenShift API timed out while listing Argo CD Applications"]
-        if not pending:
-            break
-        remaining = deadline - time.monotonic()
-        if remaining <= 0:
-            pytest.fail(f"Argo CD was not ready after {timeout}s: " + "; ".join(pending), pytrace=False)
-        time.sleep(min(interval, remaining))
+    try:
+        selected, _ = wait_for_apps(workshop["kubeconfig"], workshop["participants"], workshop["commit"],
+                                    timeout=int(os.environ.get("LB8000_ARGO_WAIT_SECONDS", "1200")),
+                                    interval=int(os.environ.get("LB8000_ARGO_POLL_SECONDS", "15")))
+    except (TimeoutError, ValueError) as error:
+        pytest.fail(str(error), pytrace=False)
 
     audit = command([sys.executable, str(ROOT / "automation/gitops/check-release.py"), "--applications", "-"],
                     input=json.dumps(selected), cwd=ROOT)

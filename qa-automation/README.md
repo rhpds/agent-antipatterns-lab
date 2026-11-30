@@ -27,6 +27,12 @@ For readiness without executing notebooks:
 
 The Ansible `healthcheck.yml` and `e2e.yml` playbooks invoke the same entry point and inherit these selectors. Set `lab_evidence_dir` to change their output directory. Both modes first poll Argo CD for `bootstrap-infra` and the two selected participants’ tenant Applications. The gate requires `Synced` and `Healthy` at `LB8000_RELEASE`, with no running or failed sync operation. Additional tenants do not block the selected pair. It waits up to 20 minutes, polling every 15 seconds; override the positive second values with `LB8000_ARGO_WAIT_SECONDS` and `LB8000_ARGO_POLL_SECONDS`. On timeout it reports the last app states without exposing Helm values. Readiness success does not certify module completion.
 
+## Run from Showroom
+
+In Showroom dev mode, use the **Healthcheck** and **E2E** buttons. The runtime runner passes its `k8s_kubeconfig` and the current participant’s `guid`; it does not need the full repository or pytest. Healthcheck waits for the infrastructure and this participant’s Argo apps, then checks the workbench checkout and probes both models, the bulletin corpus, and authenticated MLflow. E2E adds all six notebook runs in isolated workbench directories. It does not run promotion-policy checks or substitute for the two-participant acceptance command above. Ansible callers can set `lab_argo_wait_seconds` and `lab_argo_poll_seconds` for these Showroom runs.
+
+If Argo is healthy but an existing workbench still has the previous release on its PVC, both paths fail rather than certifying stale content. Use a freshly provisioned workshop for release acceptance; these checks do not replace or delete participant files.
+
 ## Evidence and review
 
 Each invocation writes `report.json` and `review.md`, plus uniquely named pytest JUnit XML when tests run. Missing configuration and unavailable services fail. Module rows require both participants' module checks, readiness and matching rendered documentation. Required incomplete or failed checks cannot produce a ready verdict.

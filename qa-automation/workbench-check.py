@@ -29,8 +29,9 @@ def readiness():
     import psycopg
     with psycopg.connect(connect_timeout=10) as connection:
         assert connection.execute("SELECT count(*) FROM bulletins").fetchone()[0] >= 12, "Bulletin corpus is incomplete"
-    import tracing
-    assert tracing.init(), "Authenticated MLflow initialization failed"
+    from mlflow import MlflowClient
+    # Authenticate and query the participant workspace without creating an experiment.
+    MlflowClient().search_experiments(max_results=1)
     return {"services": ["models", "pgvector", "mlflow"]}
 
 
