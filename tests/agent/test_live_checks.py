@@ -70,7 +70,8 @@ def test_showroom_qa_uses_only_current_participant(monkeypatch, mode, expected):
     release = "a" * 40
     calls = []
 
-    def wait(kubeconfig, participants, **kwargs):
+    def wait(kubeconfig, participants, expected_release, **kwargs):
+        assert expected_release is None
         assert kubeconfig == "/tmp/runner-config" and participants == ["user-abc12"]
         return {}, release
 
@@ -95,6 +96,18 @@ def test_showroom_qa_uses_only_current_participant(monkeypatch, mode, expected):
     monkeypatch.setattr(sys, "argv", ["showroom-run.py", mode, "--guid", "abc12", "--kubeconfig", "/tmp/runner-config"])
     assert runpy.run_path(str(qa / "showroom-run.py"))["main"]() == 0
     assert calls == expected
+
+
+def test_load_stage_really_overlaps_participants():
+    import threading
+    runner = runpy.run_path(str(REPO / "qa-automation/load-run.py"))
+    barrier = threading.Barrier(2, timeout=5)
+
+    def check(guid):
+        barrier.wait()
+        return guid
+
+    assert set(runner["run_stage"](["alpha", "beta"], 2, check)) == {"alpha", "beta"}
 
 
 def test_live_checks_without_environment_write_failure_report(tmp_path):

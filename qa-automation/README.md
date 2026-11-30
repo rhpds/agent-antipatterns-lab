@@ -33,6 +33,15 @@ In Showroom dev mode, use the **Healthcheck** and **E2E** buttons. The runtime r
 
 If Argo is healthy but an existing workbench still has the previous release on its PVC, both paths fail rather than certifying stale content. Use a freshly provisioned workshop for release acceptance; these checks do not replace or delete participant files.
 
+## Concurrent student load test
+
+On a dedicated cluster, use pre-provisioned QA participants whose workbenches and Argo apps match the release. The load runner starts each module for up to `--concurrency` students at once and waits for the whole wave before starting the next module. It saves each participant’s pass/fail/timeout, wall-clock time, and evidence path per module. Start with two; set concurrency to the expected class size only after provisioning that many QA workbenches. This exercises the student notebooks and backend services, not browser login or Showroom navigation.
+
+```bash
+python3 qa-automation/load-run.py --guids first second --concurrency 2 \
+  --release "$LB8000_RELEASE" --output .cache/lb8000-load.json
+```
+
 ## Evidence and review
 
 Each invocation writes `report.json` and `review.md`, plus uniquely named pytest JUnit XML when tests run. Missing configuration and unavailable services fail. Module rows require both participants' module checks, readiness and matching rendered documentation. Required incomplete or failed checks cannot produce a ready verdict.

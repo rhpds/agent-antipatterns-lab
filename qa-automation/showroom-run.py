@@ -21,7 +21,13 @@ def main():
     parser.add_argument("--kubeconfig", required=True)
     parser.add_argument("--wait-seconds", type=int, default=1200)
     parser.add_argument("--poll-seconds", type=int, default=15)
+    parser.add_argument("--release", help="Require this exact deployed commit")
+    parser.add_argument("--module", type=int, choices=range(1, 7), help="Run just this notebook in E2E mode")
     args = parser.parse_args()
+    if args.module is not None and args.phase != "e2e":
+        parser.error("--module is only valid for E2E")
+    if args.release and not re.fullmatch(r"[0-9a-f]{40}", args.release):
+        parser.error("--release must be a full lowercase commit SHA")
     if not re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,52}[a-z0-9])?", args.guid):
         parser.error("a valid Showroom guid is required")
     user = "user-" + args.guid
@@ -55,7 +61,8 @@ def main():
 
     try:
         print(f"Waiting up to {args.wait_seconds}s for LB8000 infrastructure and {user}'s tenant Application", flush=True)
-        _, revision = wait_for_apps(args.kubeconfig, [user], timeout=args.wait_seconds, interval=args.poll_seconds)
+        _, revision = wait_for_apps(args.kubeconfig, [user], args.release,
+                                    timeout=args.wait_seconds, interval=args.poll_seconds)
         if not re.fullmatch(r"[0-9a-f]{40}", revision):
             raise CheckFailed("Argo CD did not report a full release commit")
         print(f"Argo CD: Synced and Healthy at {revision}", flush=True)
@@ -67,9 +74,10 @@ def main():
             raise CheckFailed("The workbench pod is not ready")
         check("readiness", revision)
         if args.phase == "e2e":
-            for n in range(1, 7):
+            for n in [args.module] if args.module is not None else range(1, 7):
                 check("module", revision, str(n))
-            print("Single-participant E2E passed; this is not the two-participant promotion gate.")
+            if args.module is None:
+                print("Single-participant E2E passed; this is not the two-participant promotion gate.")
         return 0
     except (CheckFailed, ValueError, TimeoutError) as error:
         print(f"FAIL: {error}", file=sys.stderr)
