@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import time
 
 from argo_wait import wait_for_apps
 
@@ -21,7 +22,13 @@ def main():
     parser.add_argument("--kubeconfig", required=True)
     parser.add_argument("--wait-seconds", type=int, default=1200)
     parser.add_argument("--poll-seconds", type=int, default=15)
+    parser.add_argument("--release", help="Require this exact deployed commit")
+    parser.add_argument("--module", type=int, choices=range(1, 7), help="Run just this notebook in E2E mode")
     args = parser.parse_args()
+    if args.module is not None and args.phase != "e2e":
+        parser.error("--module is only valid for E2E")
+    if args.release and not re.fullmatch(r"[0-9a-f]{40}", args.release):
+        parser.error("--release must be a full lowercase commit SHA")
     if not re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,52}[a-z0-9])?", args.guid):
         parser.error("a valid Showroom guid is required")
     user = "user-" + args.guid
@@ -36,6 +43,7 @@ def main():
         return json.loads(result.stdout)
 
     def check(phase, revision, *options):
+        started = time.monotonic()
         result = subprocess.run([*oc, "exec", "-i", "kestrel-agent-0", "-c", "kestrel-agent", "--",
                                  "python", "-", phase, revision, *options], capture_output=True,
                                 text=True, input=script, timeout=3600 if phase == "module" else 150)
@@ -44,18 +52,23 @@ def main():
         label = f"Module {options[0]}" if options else "Workbench readiness"
         evidence = json.loads(marker) if marker is not None else {}
         if result.returncode or evidence.get("status") != "PASS":
-            raise CheckFailed(f"{label}: {evidence.get('reason') or 'workbench returned no evidence'}")
+            detail = evidence.get("reason") or "workbench returned no evidence"
+            if evidence.get("artifact"):
+                detail += f"; artifact: {evidence['artifact']}"
+            raise CheckFailed(f"{label}: FAIL ({time.monotonic() - started:.1f}s): {detail}")
         if phase == "module":
             if (str(evidence.get("module")) != options[0] or not evidence.get("code_cells")
                     or evidence.get("executed_cells") != evidence["code_cells"]):
                 raise CheckFailed(f"{label}: not all original code cells ran")
-            print(f"{label}: PASS ({evidence['executed_cells']} code cells, artifact: {evidence['artifact']})", flush=True)
+            print(f"{label}: PASS ({evidence['executed_cells']} code cells, "
+                  f"{time.monotonic() - started:.1f}s, artifact: {evidence['artifact']})", flush=True)
         else:
             print(f"{label}: PASS ({', '.join(evidence['services'])})", flush=True)
 
     try:
         print(f"Waiting up to {args.wait_seconds}s for LB8000 infrastructure and {user}'s tenant Application", flush=True)
-        _, revision = wait_for_apps(args.kubeconfig, [user], timeout=args.wait_seconds, interval=args.poll_seconds)
+        _, revision = wait_for_apps(args.kubeconfig, [user], args.release,
+                                    timeout=args.wait_seconds, interval=args.poll_seconds)
         if not re.fullmatch(r"[0-9a-f]{40}", revision):
             raise CheckFailed("Argo CD did not report a full release commit")
         print(f"Argo CD: Synced and Healthy at {revision}", flush=True)
@@ -67,9 +80,21 @@ def main():
             raise CheckFailed("The workbench pod is not ready")
         check("readiness", revision)
         if args.phase == "e2e":
-            for n in range(1, 7):
-                check("module", revision, str(n))
-            print("Single-participant E2E passed; this is not the two-participant promotion gate.")
+            failed = []
+            for n in [args.module] if args.module is not None else range(1, 7):
+                try:
+                    check("module", revision, str(n))
+                except CheckFailed as error:
+                    print(error, file=sys.stderr, flush=True)
+                    failed.append(n)
+                except subprocess.TimeoutExpired:
+                    print(f"Module {n}: TIMEOUT", file=sys.stderr, flush=True)
+                    failed.append(n)
+            if failed:
+                print(f"FAIL: modules {', '.join(map(str, failed))}", file=sys.stderr)
+                return 1
+            if args.module is None:
+                print("Single-participant E2E passed; this is not the two-participant promotion gate.")
         return 0
     except (CheckFailed, ValueError, TimeoutError) as error:
         print(f"FAIL: {error}", file=sys.stderr)
