@@ -37,6 +37,14 @@ The tenant chart accepts RHDP's `tenant.user.name` directly. A standalone deploy
 
 In the owning AgnosticV catalog, use the RHDP values overlay for infrastructure, set `labRepoRef` for the tenant chart and set `ocp4_workload_gitops_bootstrap_health_ignore: false`. Apply the notebook ignore rules below before enabling that failure behavior. These catalog settings must be committed in AgnosticV; changing a live Application or this repository does not update the catalog's source pin.
 
+## Readiness is part of each Argo Application
+
+`bootstrap-infra` has a managed readiness Job after the model and MLflow manifests. It waits for the MLflow `Available` condition and an HTTP response from `/v1/models` on each enabled endpoint. A managed Job contributes to Application health; a fire-and-forget hook alone would not. `bootstrap.serviceReadiness.timeoutSeconds` bounds the wait, including cold image pulls. The Job logs which dependencies are still pending.
+
+`bootstrap-tenant` verifies that the stored checkout matches `labRepoRef` and requires the pgvector corpus to load before starting JupyterLab. A workbench startup probe checks JupyterLab, the configured model endpoints, pgvector, and authenticated MLflow from the workbench itself. A managed Job then waits for that participant’s Ready pod with the expected startup probe and lab ref. Other tenants do not block it. Configure standalone or single-model installs with `workbench.readiness.modelEndpoints`; change `workbench.readiness.timeoutSeconds` to tune the deadline. Use immutable tags for repeatable rollouts. If a workbench still has an older checkout on its PVC, preserve the participant’s changes and refresh the checkout explicitly; startup does not reset learner files.
+
+No extra wait loops are needed in AgnosticV. The catalog can use the existing bootstrap role’s wait as a handoff gate if it requires a successful result. If it ignores that result, Argo will still surface startup failures, but the catalog may hand out the environment before it is ready.
+
 ## Which branch an environment clones
 
 The participant's workbench clones this repo when it starts. It clones `labRepoRef`: the
