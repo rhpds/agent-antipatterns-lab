@@ -24,7 +24,11 @@ def main():
     parser.add_argument("--poll-seconds", type=int, default=15)
     parser.add_argument("--release", help="Require this exact deployed commit")
     parser.add_argument("--module", type=int, choices=range(1, 7), help="Run just this notebook in E2E mode")
+    parser.add_argument("--after-readiness", action="store_true",
+                        help="Reuse a successful readiness check for this participant and commit")
     args = parser.parse_args()
+    if args.after_readiness and (args.module is None or not args.release):
+        parser.error("--after-readiness requires a single --module and an explicit --release")
     if args.module is not None and args.phase != "e2e":
         parser.error("--module is only valid for E2E")
     if args.release and not re.fullmatch(r"[0-9a-f]{40}", args.release):
@@ -66,19 +70,22 @@ def main():
             print(f"{label}: PASS ({', '.join(evidence['services'])})", flush=True)
 
     try:
-        print(f"Waiting up to {args.wait_seconds}s for LB8000 infrastructure and {user}'s tenant Application", flush=True)
-        _, revision = wait_for_apps(args.kubeconfig, [user], args.release,
-                                    timeout=args.wait_seconds, interval=args.poll_seconds)
-        if not re.fullmatch(r"[0-9a-f]{40}", revision):
-            raise CheckFailed("Argo CD did not report a full release commit")
-        print(f"Argo CD: Synced and Healthy at {revision}", flush=True)
-        notebook = kubernetes("get", "notebook", "kestrel-agent", "-o", "json")
-        if notebook["metadata"].get("annotations", {}).get("opendatahub.io/username") != user:
-            raise CheckFailed("The workbench owner does not match the Showroom participant")
-        pod = kubernetes("get", "pod", "kestrel-agent-0", "-o", "json")
-        if not any(c["type"] == "Ready" and c["status"] == "True" for c in pod["status"].get("conditions", [])):
-            raise CheckFailed("The workbench pod is not ready")
-        check("readiness", revision)
+        revision = args.release
+        if not args.after_readiness:
+            print(f"Waiting up to {args.wait_seconds}s for LB8000 infrastructure and {user}'s tenant Application", flush=True)
+            _, revision = wait_for_apps(args.kubeconfig, [user], args.release,
+                                        timeout=args.wait_seconds, interval=args.poll_seconds)
+            if not re.fullmatch(r"[0-9a-f]{40}", revision):
+                raise CheckFailed("Argo CD did not report a full release commit")
+            print(f"Argo CD: Synced and Healthy at {revision}", flush=True)
+            notebook = kubernetes("get", "notebook", "kestrel-agent", "-o", "json")
+            if notebook["metadata"].get("annotations", {}).get("opendatahub.io/username") != user:
+                raise CheckFailed("The workbench owner does not match the Showroom participant")
+            pod = kubernetes("get", "pod", "kestrel-agent-0", "-o", "json")
+            if not any(c["type"] == "Ready" and c["status"] == "True" for c in pod["status"].get("conditions", [])):
+                raise CheckFailed("The workbench pod is not ready")
+            check("readiness", revision)
+        # The workbench helper always verifies its checkout against this revision.
         if args.phase == "e2e":
             failed = []
             for n in [args.module] if args.module is not None else range(1, 7):
