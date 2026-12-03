@@ -1,0 +1,72 @@
+{{- if and .Values.workbench.enabled .Values.workbench.readiness.enabled }}
+{{- $ns := printf "%s-app" (include "tenant.username" .) }}
+{{- $pod := printf "%s-0" .Values.workbench.name }}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: check-workbench
+  namespace: {{ $ns }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: check-workbench
+  namespace: {{ $ns }}
+rules:
+  - apiGroups: [""]
+    resources: ["pods"]
+    resourceNames: [{{ $pod | quote }}]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: check-workbench
+  namespace: {{ $ns }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: check-workbench
+subjects:
+  - kind: ServiceAccount
+    name: check-workbench
+    namespace: {{ $ns }}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: check-workbench
+  namespace: {{ $ns }}
+  annotations:
+    # Wave 3 follows the PVC and Notebook. This managed Job keeps the app Progressing.
+    argocd.argoproj.io/sync-wave: "3"
+    argocd.argoproj.io/sync-options: Force=true,Replace=true
+spec:
+  activeDeadlineSeconds: {{ .Values.workbench.readiness.timeoutSeconds }}
+  backoffLimit: 0
+  template:
+    spec:
+      serviceAccountName: check-workbench
+      restartPolicy: Never
+      containers:
+        - name: check-workbench
+          image: {{ .Values.workbench.readiness.cliImage }}
+          command: ["/bin/bash", "-c"]
+          args:
+            - |
+              set -euo pipefail
+              expected_ref={{ .Values.labRepoRef | quote }}
+              while true; do
+                snapshot=$(oc --request-timeout=5s get pod {{ $pod | quote }} \
+                  -o {{ printf "jsonpath={.status.conditions[?(@.type==\"Ready\")].status}{\"|\"}{.spec.containers[?(@.name==%q)].startupProbe.failureThreshold}{\"|\"}{.spec.initContainers[?(@.name==\"lab-setup\")].env[?(@.name==\"LAB_REPO_REF\")].value}" .Values.workbench.name | squote }} \
+                  2>/dev/null || true)
+                IFS='|' read -r ready probe ref <<< "$snapshot"
+                if [[ "$ready" == True && -n "$probe" && "$ref" == "$expected_ref" ]]; then
+                  echo 'Workbench startup and JupyterLab readiness checks passed'
+                  exit 0
+                fi
+                echo 'Waiting for the workbench pod to pass its startup and JupyterLab probes'
+                sleep 10
+              done
+{{- end }}

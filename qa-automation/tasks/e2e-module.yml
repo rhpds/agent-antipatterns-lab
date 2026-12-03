@@ -1,0 +1,28 @@
+---
+- name: "Start Module {{ lab_module }}"
+  ansible.builtin.command:
+    argv:
+      - "{{ ansible_playbook_python }}"
+      - "{{ playbook_dir }}/showroom-run.py"
+      - e2e
+      - --kubeconfig
+      - "{{ k8s_kubeconfig }}"
+      - --guid
+      - "{{ guid | default('') }}"
+      - --release
+      - "{{ e2e_release_matches | first }}"
+      - --module
+      - "{{ lab_module | string }}"
+      - --after-readiness
+  register: e2e_module_result
+  changed_when: false
+  failed_when: false
+
+- name: "Show Module {{ lab_module }} result"
+  ansible.builtin.debug:
+    msg: "{{ (e2e_module_result.stdout_lines | default([])) + (e2e_module_result.stderr_lines | default([])) }}"
+
+- name: "Record Module {{ lab_module }} failure"
+  ansible.builtin.set_fact:
+    e2e_module_failures: "{{ e2e_module_failures + [lab_module] }}"
+  when: e2e_module_result.rc | default(1) != 0

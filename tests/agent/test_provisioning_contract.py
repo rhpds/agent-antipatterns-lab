@@ -29,6 +29,41 @@ def test_a_new_workshop_uses_deployable_lab_sources():
         assert workbench_ref(render("bootstrap-tenant", f"labRepoRef={ref}")) == ref
 
 
+def test_infra_service_gate_is_managed_and_only_probes_enabled_models():
+    docs = render("bootstrap-infra", files=[RHDP, RHDP.with_name("values-dev-single-l4.yaml")])
+    job = next(job for job in of_kind(docs, "Job") if job["metadata"]["name"] == "check-lab-services")
+    annotations = job["metadata"]["annotations"]
+    assert annotations["argocd.argoproj.io/sync-wave"] == "6"
+    assert "argocd.argoproj.io/hook" not in annotations
+    script = job["spec"]["template"]["spec"]["containers"][0]["args"][0]
+    assert "qwen3-8b-a-predictor" in script and "qwen3-8b-b-predictor" not in script
+    assert "mlflows.mlflow.opendatahub.io" in script
+    subprocess.run(["bash", "-n"], text=True, input=script, check=True)
+
+
+def test_workbench_gate_waits_for_pod_with_expected_ref_and_startup_probe():
+    docs = render("bootstrap-tenant", "labRepoRef=test")
+    (notebook,) = of_kind(docs, "Notebook")
+    workbench = notebook["spec"]["template"]["spec"]
+    probe = workbench["containers"][0]["startupProbe"]["exec"]["command"][-1]
+    for expected in ("/api", "/v1/models", "FROM bulletins", "search_experiments"):
+        assert expected in probe
+    init = workbench["initContainers"][0]["args"][0]
+    assert "git ls-remote" in init and "corpus is incomplete after ingestion" in init
+    job = next(job for job in of_kind(docs, "Job") if job["metadata"]["name"] == "check-workbench")
+    assert job["metadata"]["annotations"]["argocd.argoproj.io/sync-wave"] == "3"
+    assert "argocd.argoproj.io/hook" not in job["metadata"]["annotations"]
+    script = job["spec"]["template"]["spec"]["containers"][0]["args"][0]
+    assert "LAB_REPO_REF" in script and 'expected_ref="test"' in script
+    for candidate in (probe, init, script):
+        subprocess.run(["bash", "-n"], text=True, input=candidate, check=True)
+    for candidate in (probe, init):
+        python = candidate.split("<<'PY'\n", 1)[1].split("\nPY", 1)[0]
+        compile(python, "<rendered workbench>", "exec")
+    role = next(role for role in of_kind(docs, "Role") if role["metadata"]["name"] == "check-workbench")
+    assert role["rules"] == [{"apiGroups": [""], "resources": ["pods"], "resourceNames": ["kestrel-agent-0"], "verbs": ["get"]}]
+
+
 def test_each_participant_gets_their_own_workbench():
     """Scenario: Each participant gets their own workbench"""
     for username in ("user-zgrkm", "user-zkz8t"):

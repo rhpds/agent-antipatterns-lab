@@ -52,6 +52,12 @@ workbench:
   # Hat's OpenShift AI index (packages.redhat.com/api/pypi/public-rhai/rhoai/3.5/cpu-ubi9).
   pipIndexUrl: ""
   storageSize: 5Gi
+  readiness:
+    enabled: true
+    timeoutSeconds: 1800
+    cliImage: image-registry.openshift-image-registry.svc:5000/openshift/cli:latest
+    # Override for standalone installs running only a subset of the models.
+    modelEndpoints: [qwen3-8b-a, qwen3-8b-b]
   resources:
     requests: {cpu: 500m, memory: 1Gi}
     limits: {cpu: "2", memory: 4Gi}
