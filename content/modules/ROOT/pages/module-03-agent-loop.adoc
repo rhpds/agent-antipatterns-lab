@@ -11,19 +11,23 @@ endif::[]
 
 NOTE: You work through this module in its notebook. This page is your guide to it. link:{lab-workbench-url}/notebooks/module-03-agent-loop.ipynb[Open this module's notebook^] in a new browser tab, or find `notebooks/module-03-agent-loop.ipynb` in the *Notebook* tab on the right.
 
-Now that tool calls work, the agent calls the same tool on every turn until it hits the turn limit. That limit is `+max_turns+` in link:{lab-workbench-url}/agent/config.toml[`+config.toml+`^], the agent's settings file: the most model calls one run may make. The trace shows the pattern and the loop's code shows why. You apply the supplied fix and check that the run stops on its own.
+Now that tool calls work, the agent calls the same tool on every turn until it hits the turn limit. That limit is `+max_turns+` in link:{lab-workbench-url}/agent/config.toml[`+config.toml+`^], the agent's settings file: the most model calls one run may make. You'll use the run's trace in MLflow to see which call repeats, then read the agent's loop code to find out why. Then you apply the fix the lab provides and check that the run now stops by itself.
 
 == What you'll do in the notebook
 
 [arabic]
-. Watch it loop
-. Find what went wrong, from the trace
+. Run the agent and watch it repeat itself
+. Use the trace to see what went wrong
 . Fix the loop
 . Confirm it stops
 
 == Questions to think about
 
-*Your read:* read `+run_agent+` in link:{lab-workbench-url}/agent/agent.py[`+agent.py+`^] and find two defects: one in what happens to a tool's result, and one in how the loop decides to stop.
+*Your read:* read `+run_agent+` in link:{lab-workbench-url}/agent/agent.py[`+agent.py+`^] and find two defects:
+
+[arabic]
+. The defect in what happens to a tool's result.
+. The defect in how the loop decides to stop.
 
 .Check your answer
 [%collapsible]
@@ -33,7 +37,7 @@ Now that tool calls work, the agent calls the same tool on every turn until it h
 . Neither the model's reply nor the tool result is added to `+messages+`, so every request carries only the system prompt and the question. The model never sees the result and asks for `+find_part+` again. The loop does record each result: `+runlog.add_tool_call+` saves it with the run, and the trace shows it in the tool's span. Those records are for you to read. Neither sends anything to the model.
 . The loop decides it's done by checking whether the reply has tool calls, and whether its text contains the words "final answer". Nothing tells the model to write those words. The loop never reads `+finish_reason+`, the field where the model says why it stopped. If a reply ran out of tokens and was cut off (`+finish_reason+` is `+length+`), this loop would hand back the half-finished text as the answer.
 
-Defect 1 causes the loop you saw. Defect 2 cost nothing in this run, because every reply asked for a tool. It shows up as soon as a reply is cut off.
+Defect 1 is what makes the agent repeat itself in this run. Defect 2 didn't matter here, because every reply asked for a tool. It matters as soon as a reply is cut off, as described above.
 
 ====
 

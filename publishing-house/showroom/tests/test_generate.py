@@ -73,6 +73,17 @@ class ShowroomMirrorTests(unittest.TestCase):
         self.assertNotIn('[source,python]', result)
         self.assertNotIn('<details>', result)
 
+    def test_a_question_can_list_its_parts(self):
+        md = nbformat.v4.new_markdown_cell
+        result = self.render_cells(
+            md('# T'),
+            md('**Your read:** find two defects:\n\n1. The first one.\n2. The second one.'),
+            md('<details><summary>Check your answer</summary>\n\nBoth.\n</details>'),
+        )
+        self.assertIn('*Your read:* find two defects:', result)
+        self.assertIn('. The first one.\n. The second one.', result)
+        self.assertLess(result.index('The second one.'), result.index('.Check your answer'))
+
     def test_unsafe_markdown_fails_instead_of_slipping_through(self):
         md = nbformat.v4.new_markdown_cell
         for cells, message in (
