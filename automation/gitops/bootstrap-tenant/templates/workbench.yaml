@@ -91,6 +91,7 @@ spec:
           args:
             - |
               set -euo pipefail
+              # lab-files: begin
               repo={{ $src }}/{{ $w.repo.dir }}
               venv={{ $src }}/.venv
               # Keep a clone only once it is known good: clone into a temporary directory
@@ -118,6 +119,20 @@ spec:
                 # with $repo whole the cleanup above never runs again.
                 rmdir "$tmp"
               fi
+              # A kept clone is the participant's own copy, with their edits: never replace it
+              # or refuse to start because the branch has moved on. Say so in this log, and let
+              # the participant update with git pull when the lab tells them to.
+              expected=$(git ls-remote "$LAB_REPO_URL" \
+                "refs/heads/$LAB_REPO_REF" "refs/tags/$LAB_REPO_REF" "refs/tags/$LAB_REPO_REF^{}" 2>/dev/null |
+                awk '/\^\{\}$/ { peeled=$1 } !/\^\{\}$/ { base=$1 } END { print (peeled ? peeled : base) }') || expected=""
+              if [[ ! "$expected" =~ ^[0-9a-f]{40}$ ]]; then
+                echo "lab-setup: warning: could not read the tip of '$LAB_REPO_REF' at $LAB_REPO_URL;" \
+                  "starting with the lab files already on this workbench" >&2
+              elif [ "$(git -C "$repo" rev-parse HEAD)" != "$expected" ]; then
+                echo "lab-setup: warning: this workbench's lab files are behind '$LAB_REPO_REF';" \
+                  "starting with them, edits kept. Run git pull in the workbench to update." >&2
+              fi
+              # lab-files: end
               if [ ! -f "$venv/.lab-installed" ]; then
                 python3 -m venv "$venv"
                 # The image's Python is itself a virtualenv (/opt/app-root), so
@@ -130,12 +145,9 @@ spec:
                 touch "$venv/.lab-installed"
               fi
               {{- if .Values.pgvector.enabled }}
-              # Module 5's corpus: load it into this namespace's pgvector if it isn't there
-              # yet. pgvector may still be starting (Argo CD syncs it one wave earlier, but a
-              # plain apply starts both together), so wait up to 3 minutes for it, and give
-              # the load itself 5. Never block the workbench on it: on failure say how to
-              # load it by hand and carry on.
-              if ! LAB_AGENT_DIR="$repo/agent" "$venv/bin/python" - <<'PY'
+              # Module 5 requires the corpus. If setup fails, keep the pod in Init
+              # so Kubernetes retries instead of handing out a broken notebook.
+              LAB_AGENT_DIR="$repo/agent" "$venv/bin/python" - <<'PY'
               import os, subprocess, sys, time
               import psycopg
               deadline = time.monotonic() + 180
@@ -149,17 +161,16 @@ spec:
                       time.sleep(5)
               with conn:
                   loaded = (conn.execute("SELECT to_regclass('bulletins') IS NOT NULL").fetchone()[0]
-                            and conn.execute("SELECT count(*) FROM bulletins").fetchone()[0] > 0)
+                            and conn.execute("SELECT count(*) FROM bulletins").fetchone()[0] >= 12)
               if loaded:
                   print("lab-setup: module 5 corpus already loaded")
               else:
                   subprocess.run([sys.executable, "ingest_corpus.py"], cwd=os.environ["LAB_AGENT_DIR"],
                                  check=True, timeout=300)
+                  with psycopg.connect(connect_timeout=5) as check:
+                      if check.execute("SELECT count(*) FROM bulletins").fetchone()[0] < 12:
+                          sys.exit("lab-setup: module 5 corpus is incomplete after ingestion")
               PY
-              then
-                echo "lab-setup: module 5's corpus is not loaded; load it from a terminal with:" \
-                  "cd ~/{{ $w.repo.dir }}/agent && python ingest_corpus.py" >&2
-              fi
               {{- end }}
           volumeMounts:
             - name: {{ $w.name }}-storage
@@ -190,6 +201,57 @@ spec:
             - name: notebook-port
               containerPort: 8888
               protocol: TCP
+          {{- if $w.readiness.enabled }}
+          # Probe once per process startup, from the OpenShift AI workbench's
+          # network and identity. Long-running readiness remains the Jupyter HTTP probe.
+          startupProbe:
+            periodSeconds: 20
+            timeoutSeconds: 18
+            failureThreshold: {{ div (add (int $w.readiness.timeoutSeconds) 19) 20 | max 1 }}
+            exec:
+              command:
+                - /bin/bash
+                - -c
+                - |
+                  export MLFLOW_HTTP_REQUEST_TIMEOUT=4 MLFLOW_HTTP_REQUEST_MAX_RETRIES=0
+                  {{ $src }}/.venv/bin/python - <<'PY'
+                  import json, os, socket, sys, urllib.request
+                  stage = "JupyterLab"
+                  try:
+                      with urllib.request.urlopen("http://127.0.0.1:8888/notebook/{{ $ns }}/{{ $w.name }}/api", timeout=3) as r:
+                          if r.status != 200:
+                              raise RuntimeError("not ready")
+                      # Wait only for the endpoints this cluster serves: a cluster running a
+                      # subset of the models (a one-GPU dev cluster runs only endpoint A) has
+                      # no Service for the others, so their names don't resolve.
+                      for name in {{ $w.readiness.modelEndpoints | toJson }}:
+                          host = f"{name}-predictor.{{ $.Values.modelServing.namespace }}.svc"
+                          try:
+                              socket.getaddrinfo(host, 8080)
+                          except socket.gaierror:
+                              continue
+                          stage = name
+                          with urllib.request.urlopen(f"http://{host}:8080/v1/models", timeout=3) as r:
+                              if not json.load(r).get("data"):
+                                  raise RuntimeError("no model")
+                      {{- if .Values.pgvector.enabled }}
+                      stage = "pgvector corpus"
+                      import psycopg
+                      with psycopg.connect(connect_timeout=3, options="-c statement_timeout=3000") as conn:
+                          if conn.execute("SELECT count(*) FROM bulletins").fetchone()[0] < 12:
+                              raise RuntimeError("incomplete corpus")
+                      {{- end }}
+                      {{- if .Values.rbac.mlflow }}
+                      stage = "authenticated MLflow"
+                      from mlflow import MlflowClient
+                      if not os.environ.get("MLFLOW_TRACKING_URI"):
+                          raise RuntimeError("missing tracking URI")
+                      MlflowClient().search_experiments(max_results=1)
+                      {{- end }}
+                  except Exception as error:
+                      sys.exit(f"Waiting for {stage}: {type(error).__name__}")
+                  PY
+          {{- end }}
           livenessProbe:
             initialDelaySeconds: 10
             periodSeconds: 5

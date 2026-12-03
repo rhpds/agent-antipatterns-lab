@@ -1,10 +1,27 @@
 """Live module verdicts must examine the lesson, not merely successful cell execution."""
 import json
 import runpy
+import subprocess
 
 import pytest
 
 from conftest import AGENT, REPO
+
+
+@pytest.mark.parametrize("filename", ["agent.py", "tools.py"])
+def test_module5_diff_shows_changes_but_fails_on_missing_files(tmp_path, filename):
+    notebook = json.loads((REPO / "notebooks/module-05-knowledge-search.ipynb").read_text())
+    lines = [line.strip() for cell in notebook["cells"] if cell["cell_type"] == "code" for line in cell["source"]]
+    (command,) = (line[1:] for line in lines if line.startswith(f"!diff -u solutions/module-04/{filename} "))
+    solution = tmp_path / "solutions/module-04"
+    solution.mkdir(parents=True)
+    (solution / filename).write_text("before\n")
+    copied = tmp_path / filename
+    copied.write_text("after\n")
+    result = subprocess.run(["sh", "-c", command], cwd=tmp_path, text=True, capture_output=True)
+    assert result.returncode == 0 and "+after" in result.stdout
+    copied.unlink()
+    assert subprocess.run(["sh", "-c", command], cwd=tmp_path, capture_output=True).returncode != 0
 
 
 def tool(name, result, **arguments):

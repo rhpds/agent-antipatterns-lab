@@ -86,7 +86,7 @@ def check_m4(s, cap):
            for t in called(s, "check_stock")):
         answer = s["answer"].lower()
         if not any(marker in answer for marker in (
-                "unknown", "invalid", "not a depot", "not a valid", "not recognized", "not recognised",
+                "unknown", "invalid", "not a depot", "not a valid", "not valid", "not recognized", "not recognised",
                 "could not", "couldn't", "cannot", "can't", "unable", "does not exist", "doesn't exist")):
             return "FAIL", "bad_request was recorded but the answer did not explain that stock could not be checked"
         return "PASS", f"failure surfaced with a category: {cats}"

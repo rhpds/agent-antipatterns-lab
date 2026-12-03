@@ -3,13 +3,33 @@
   hosts: localhost
   connection: local
   gather_facts: false
+  pre_tasks:
+    - name: Require Showroom participant credentials
+      ansible.builtin.assert:
+        that:
+          - guid | default('') | length > 0
+          - k8s_kubeconfig | default('') | length > 0
+        fail_msg: This playbook requires a Showroom participant guid and kubeconfig.
+        quiet: true
   tasks:
-    - name: Check both participant workbenches and real lab services
+    - name: Run readiness checks for this Showroom participant
       ansible.builtin.command:
         argv:
           - "{{ ansible_playbook_python }}"
-          - "{{ playbook_dir }}/run.py"
-          - --readiness-only
-          - --output
-          - "{{ lab_evidence_dir | default(playbook_dir + '/../.cache/live-healthcheck') }}"
+          - "{{ playbook_dir }}/showroom-run.py"
+          - healthcheck
+          - --kubeconfig
+          - "{{ k8s_kubeconfig }}"
+          - --guid
+          - "{{ guid }}"
+          - --wait-seconds
+          - "{{ lab_argo_wait_seconds | default(1200) | string }}"
+          - --poll-seconds
+          - "{{ lab_argo_poll_seconds | default(15) | string }}"
+      register: showroom_qa
       changed_when: false
+
+    - name: Show participant QA results
+      ansible.builtin.debug:
+        var: showroom_qa.stdout_lines
+      when: k8s_kubeconfig is defined
