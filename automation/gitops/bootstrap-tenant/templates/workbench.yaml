@@ -91,6 +91,7 @@ spec:
           args:
             - |
               set -euo pipefail
+              # lab-files: begin
               repo={{ $src }}/{{ $w.repo.dir }}
               venv={{ $src }}/.venv
               # Keep a clone only once it is known good: clone into a temporary directory
@@ -118,16 +119,20 @@ spec:
                 # with $repo whole the cleanup above never runs again.
                 rmdir "$tmp"
               fi
-              {{- if $w.readiness.enabled }}
-              # A valid old clone is preserved, but must not make a new rollout Ready.
-              expected=$(git ls-remote --exit-code "$LAB_REPO_URL" \
-                "refs/heads/$LAB_REPO_REF" "refs/tags/$LAB_REPO_REF" "refs/tags/$LAB_REPO_REF^{}" |
-                awk '/\^\{\}$/ { peeled=$1 } !/\^\{\}$/ { base=$1 } END { print (peeled ? peeled : base) }')
-              if [[ ! "$expected" =~ ^[0-9a-f]{40}$ || "$(git -C "$repo" rev-parse HEAD)" != "$expected" ]]; then
-                echo 'lab-setup: stored checkout does not match the requested lab ref; preserve student edits and refresh the checkout before retrying' >&2
-                exit 1
+              # A kept clone is the participant's own copy, with their edits: never replace it
+              # or refuse to start because the branch has moved on. Say so in this log, and let
+              # the participant update with git pull when the lab tells them to.
+              expected=$(git ls-remote "$LAB_REPO_URL" \
+                "refs/heads/$LAB_REPO_REF" "refs/tags/$LAB_REPO_REF" "refs/tags/$LAB_REPO_REF^{}" 2>/dev/null |
+                awk '/\^\{\}$/ { peeled=$1 } !/\^\{\}$/ { base=$1 } END { print (peeled ? peeled : base) }') || expected=""
+              if [[ ! "$expected" =~ ^[0-9a-f]{40}$ ]]; then
+                echo "lab-setup: warning: could not read the tip of '$LAB_REPO_REF' at $LAB_REPO_URL;" \
+                  "starting with the lab files already on this workbench" >&2
+              elif [ "$(git -C "$repo" rev-parse HEAD)" != "$expected" ]; then
+                echo "lab-setup: warning: this workbench's lab files are behind '$LAB_REPO_REF';" \
+                  "starting with them, edits kept. Run git pull in the workbench to update." >&2
               fi
-              {{- end }}
+              # lab-files: end
               if [ ! -f "$venv/.lab-installed" ]; then
                 python3 -m venv "$venv"
                 # The image's Python is itself a virtualenv (/opt/app-root), so
@@ -210,18 +215,25 @@ spec:
                 - |
                   export MLFLOW_HTTP_REQUEST_TIMEOUT=4 MLFLOW_HTTP_REQUEST_MAX_RETRIES=0
                   {{ $src }}/.venv/bin/python - <<'PY'
-                  import json, os, sys, urllib.request
+                  import json, os, socket, sys, urllib.request
                   stage = "JupyterLab"
                   try:
                       with urllib.request.urlopen("http://127.0.0.1:8888/notebook/{{ $ns }}/{{ $w.name }}/api", timeout=3) as r:
                           if r.status != 200:
                               raise RuntimeError("not ready")
-                      {{- range $w.readiness.modelEndpoints }}
-                      stage = {{ . | quote }}
-                      with urllib.request.urlopen("http://{{ . }}-predictor.{{ $.Values.modelServing.namespace }}.svc:8080/v1/models", timeout=3) as r:
-                          if not json.load(r).get("data"):
-                              raise RuntimeError("no model")
-                      {{- end }}
+                      # Wait only for the endpoints this cluster serves: a cluster running a
+                      # subset of the models (a one-GPU dev cluster runs only endpoint A) has
+                      # no Service for the others, so their names don't resolve.
+                      for name in {{ $w.readiness.modelEndpoints | toJson }}:
+                          host = f"{name}-predictor.{{ $.Values.modelServing.namespace }}.svc"
+                          try:
+                              socket.getaddrinfo(host, 8080)
+                          except socket.gaierror:
+                              continue
+                          stage = name
+                          with urllib.request.urlopen(f"http://{host}:8080/v1/models", timeout=3) as r:
+                              if not json.load(r).get("data"):
+                                  raise RuntimeError("no model")
                       {{- if .Values.pgvector.enabled }}
                       stage = "pgvector corpus"
                       import psycopg
