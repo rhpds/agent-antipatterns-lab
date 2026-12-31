@@ -88,7 +88,7 @@ If the run stopped on its own but the answer looks wrong, look at the tool resul
 
 If the trace in step 2 doesn't open, run `+!python payloads.py+` in a new cell. The `+request+` line in each block says how many messages that model call was sent.
 
-If the run ended on `+length+`, or the model endpoint timed out, the problem is the endpoint, not your fix. Run the step 5 cell again.
+If the run ended on `+length+`, the model's reply was cut off. If the model endpoint timed out, the endpoint is the problem. Neither is your fix. Run the step 5 cell again.
 
 If a cell says `+No such file or directory+` or `+name 'lab' is not defined+`, the kernel has restarted. Run the first code cell again. It loads `+lab+` and moves into `+agent/+`. Then run the cell that failed.
 

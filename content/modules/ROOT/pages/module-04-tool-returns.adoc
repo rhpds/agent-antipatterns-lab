@@ -101,9 +101,9 @@ flowchart TB
 [%collapsible]
 ====
 
-If Portland's `+check_stock+` still returns `+{"results": []}+` with no `+category+`, the new files aren't in place. Look at the output of step 3's copy cell: it should list both `+tools.py+` and `+agent.py+`. If it doesn't, or if you ran the reset again after copying, run step 3's copy cell again, then step 4.
+If Portland's `+check_stock+` still returns `+{"results": []}+` with no `+category+`, the new files aren't in place. Run step 3's copy cell again, check that its output lists `+tools.py+`, then run step 4.
 
-If `+check_stock+` returns `+bad_request+` but the answer still says the sensor is out of stock or unavailable at Portland, the success signal isn't met: the tool reported the problem, and the model didn't pass it on. Check that the output of step 3's copy cell lists `+agent.py+`, then run step 4 once more. The model's wording can vary between runs. If it still says out of stock, make a note of it and carry on: module 5 starts from its own reset, with this module's fix in place.
+If `+check_stock+` returns `+bad_request+` but the answer still says the sensor is out of stock or unavailable at Portland, the success signal isn't met: the tool reported the problem, and the model didn't pass it on. Run step 3's copy cell again, then step 4. The model's wording can vary between runs. If it still says out of stock, make a note of it and carry on: module 5 starts from its own reset, with this module's fix in place.
 
 If a cell says something like `+module 'labnb' has no attribute ...+`, which can happen after the lab files are updated, choose *Kernel > Restart Kernel* and run the notebook again from the first cell.
 
