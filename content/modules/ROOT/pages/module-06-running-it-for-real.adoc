@@ -51,7 +51,7 @@ The answer. The search found the right bulletin, and the model left the citation
 
 Tool returns (module 4). They said it was done and it wasn't, so ask: did the tool tell the truth? Check whether the ordering tool's result can say that it failed. In module 4, an unknown depot came back looking like "no stock" until the tool returned `+bad_request+`. Here are all four questions:
 
-*Before you blame the model, look at what it was given.*
+*Before you blame the model, look at what's around it.*
 
 [width="100%",cols="34%,33%,33%",options="header",]
 |===

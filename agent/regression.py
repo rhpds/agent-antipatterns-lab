@@ -135,7 +135,7 @@ CASES = [
 CHECKLIST = """\
 ## Four questions to ask about any agent
 
-**Before you blame the model, look at what it was given.**
+**Before you blame the model, look at what's around it.**
 
 | When they say... | Ask | Then fix |
 |---|---|---|
