@@ -15,7 +15,7 @@ Open the Showroom URL supplied by your provisioned tenant, then launch its OpenS
 | 3 | [The agent loop](notebooks/module-03-agent-loop.ipynb) | Stop correctly and use dependent tool results |
 | 4 | [Tool returns](notebooks/module-04-tool-returns.ipynb) | Distinguish failures from empty results |
 | 5 | [Knowledge search](notebooks/module-05-knowledge-search.ipynb) | Ground answers in retrieved service bulletins |
-| 6 | [Running it for real](notebooks/module-06-running-it-for-real.ipynb) | Run the regression cases and read each verdict and the symptom-to-layer checklist |
+| 6 | [Running it for real](notebooks/module-06-running-it-for-real.ipynb) | Run the regression cases and read each verdict and the four questions to ask about any agent |
 
 To resume at a module, run this from the repository root in the workbench:
 

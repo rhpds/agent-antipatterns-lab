@@ -116,10 +116,10 @@ Each link points to the actual test definition; the evidence scope and limitatio
 
 [Approved scenarios](../../acceptance/lab/short-closing-module.feature)
 
-- The closing module checks every fix in one run: [test_the_closing_module_checks_every_fix_in_one_run](../../tests/agent/test_short_closing_module.py#L142)
-- The closing module needs no setup of its own: [test_the_closing_module_needs_no_setup_of_its_own](../../tests/agent/test_short_closing_module.py#L162)
-- Comparing runs in MLflow is optional: [test_comparing_runs_in_mlflow_is_optional](../../tests/agent/test_short_closing_module.py#L182)
-- The checklist names where tool access is governed: [test_the_checklist_names_where_tool_access_is_governed](../../tests/agent/test_short_closing_module.py#L210)
+- The closing module checks every fix in one run: [test_the_closing_module_checks_every_fix_in_one_run](../../tests/agent/test_short_closing_module.py#L146)
+- The closing module needs no setup of its own: [test_the_closing_module_needs_no_setup_of_its_own](../../tests/agent/test_short_closing_module.py#L166)
+- Comparing runs in MLflow is optional: [test_comparing_runs_in_mlflow_is_optional](../../tests/agent/test_short_closing_module.py#L186)
+- The checklist names where tool access is governed: [test_the_checklist_names_where_tool_access_is_governed](../../tests/agent/test_short_closing_module.py#L214)
 
 ### trace-links-untraced-payloads
 

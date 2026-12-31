@@ -14,7 +14,7 @@ The review implementation is `5e9341173370f6be15f9b50196246e1e474998e4`. All six
 | 3 | [Agent loop](module-03.md) | Repeated starting loop, matched tool messages and dependent stock lookup |
 | 4 | [Tool returns](module-04.md) | Failed check versus actual empty stock, in both tool result and answer |
 | 5 | [Knowledge search](module-05.md) | Unsupported starting claim, cited bulletin and explicit search miss |
-| 6 | [Running it for real](module-06.md) | Five passing cases with their reasons, zero skips, and the checklist's next-step row |
+| 6 | [Running it for real](module-06.md) | Five passing cases with their reasons, zero skips, and the "Who can see what?" line under the four questions |
 
 [Acceptance coverage audit](coverage.md) maps every approved scenario to its assertions and test definitions. The amended stronger-prompt scenario was approved before its test binding changed; identical model wording is acceptable when the stronger request is recorded and tools still do not execute.
 

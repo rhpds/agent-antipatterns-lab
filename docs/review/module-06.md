@@ -10,7 +10,7 @@ The closing module since the 2026-11-25 scope cut, which removed the MCP Gateway
 - [ ] Require five PASS, zero FAIL and zero SKIP for the assembled agent, each with its reason.
 - [ ] Open every report row. Require the actual pump, dependent stock lookup, unknown-depot explanation, bulletin citation and explicit search miss.
 - [ ] Confirm the notebook explains a cut-off case: FAIL, with a reason that says to run the set again.
-- [ ] Use the symptom-to-layer checklist to explain the demonstrated failure layers. "Who can see what?" points to governed tool access on the platform as a next step, with no hands-on step. Keep concurrency cost and untested model changes outside this result's scope.
+- [ ] Use the four questions to explain the failures the lab fixed. "Who can see what?" points to governed tool access on the platform as a next step, with no hands-on step. Keep concurrency cost and untested model changes outside this result's scope.
 - [ ] Optional (stretch goal): open the named MLflow evaluation run, `closing-run`. Require five rows, matching assessments and passed/failed/skipped counts of 5/0/0. Skipping it leaves the module complete.
 
 ## Evidence and unresolved issues
