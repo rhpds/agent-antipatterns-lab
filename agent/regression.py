@@ -10,7 +10,7 @@ model cut off before it finished its answer fails, whatever its check found. Wit
 the run is also recorded in MLflow as an evaluation: one row per case, with its trace and the
 same PASS, FAIL or SKIP and reason. A case that cannot apply yet (for example the retrieval
 cases before module 5) is reported SKIP; nothing blocks the rest.
-Writes runs/regression-<time>.md, including the symptom-to-layer checklist.
+Writes runs/regression-<time>.md, including four questions to ask about any agent.
 """
 import argparse
 import datetime
@@ -133,7 +133,7 @@ CASES = [
 ]
 
 CHECKLIST = """\
-## Symptom to layer
+## Four questions to ask about any agent
 
 **Before you blame the model, look at what it was given.**
 
@@ -190,7 +190,7 @@ def main(argv=None):
              "| Case | Check | Result | Evidence |", "|---|---|---|---|"]
     lines += [f"| {k} | {t} | {s} | {r} |" for k, t, s, r in rows]
     report.write_text("\n".join(lines) + "\n\n" + CHECKLIST)
-    print(f"Report and checklist: {report}")
+    print(f"Report: {report}")
 
     run_id = tracing.log_evaluation(args.name, {"endpoint": config["model"]["base_url"]}, traced,
                                     {"passed": counts["PASS"], "failed": counts["FAIL"], "skipped": counts["SKIP"]})

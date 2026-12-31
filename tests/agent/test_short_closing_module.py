@@ -159,7 +159,7 @@ def test_the_closing_module_checks_every_fix_in_one_run(closing, capsys):
     (report,) = [s for s in shown if isinstance(s, str) and s.startswith("# Regression run")]
     for case, (status, reason) in verdicts.items():
         assert f"| {case} |" in report and f"| {status} | {reason} |" in report
-    assert "## Symptom to layer" in report
+    assert "## Four questions to ask about any agent" in report
     assert len(checklist_rows(report)) == 4             # one row per failure the lab fixed
 
 
@@ -202,7 +202,7 @@ def test_comparing_runs_in_mlflow_is_optional(closing, capsys):
     shown = run_cells(skip_stretch=True)
     out = capsys.readouterr().out
     assert "5 passed, 0 failed, 0 skipped" in out
-    assert any(isinstance(s, str) and "## Symptom to layer" in s for s in shown)
+    assert any(isinstance(s, str) and "## Four questions to ask about any agent" in s for s in shown)
 
 
 @pytest.fixture
