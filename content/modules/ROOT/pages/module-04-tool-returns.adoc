@@ -42,7 +42,7 @@ The agent gets its stock information from a tool, a small Python function it can
 . No depot has the sensor in `+stock.json+`, so nothing matches.
 . Any error at all. `+run_tool+` catches every error and returns `+{"results": []}+`, so a wrong argument or a data file it can't read looks like an empty search too.
 
-So the model can't tell "nothing in stock" from "that depot doesn't exist".
+So the model can't tell "nothing in stock" from "that depot doesn't exist". A larger model couldn't either, because it would get the same empty list.
 
 ====
 
