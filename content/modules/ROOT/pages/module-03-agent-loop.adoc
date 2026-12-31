@@ -11,7 +11,9 @@ endif::[]
 
 NOTE: You work through this module in its notebook. This page is your guide to it. link:{lab-workbench-url}/notebooks/module-03-agent-loop.ipynb[Open this module's notebook^] in a new browser tab, or find `notebooks/module-03-agent-loop.ipynb` in the *Notebook* tab on the right.
 
-Now that tool calls work, the agent calls the same tool on every turn until it hits the turn limit. That limit is `+max_turns+` in link:{lab-workbench-url}/agent/config.toml[`+config.toml+`^], the agent's settings file. It sets the most model calls one run may make. You'll use the run's trace in MLflow to see which call repeats, then read the agent's loop code to find out why. Then you apply the fix the lab provides and check that the run now stops by itself.
+A field engineer asks the agent whether a replacement coolant pump for a K-400 can get to the Denver depot this week. Tool calls work now, but the agent asks for the same tool on every turn and never answers. It stops only when it runs out of turns.
+
+You'll look at what the agent sent the model on each call, find two mistakes in its loop, and apply the supplied fix. Then you'll check that the agent answers the question and stops on its own.
 
 == What you'll do in the notebook
 
@@ -28,7 +30,7 @@ Now that tool calls work, the agent calls the same tool on every turn until it h
 
 [arabic]
 . The defect in what happens to a tool's result.
-. The defect in how the loop decides to stop. This one didn't cause the repeat, so look for it in the code, not in the trace. The digest in step 2 printed a `+finish_reason+` for every reply. Does `+run_agent+` ever read it?
+. The defect in how the loop decides to stop. It didn't cause the repeat, so look for it in the code. Every reply from the model comes with a `+finish_reason+`, which the trace shows in the Outputs of each `+model_call_N+` span. Does `+run_agent+` ever read it?
 
 .Check your answer
 [%collapsible]
@@ -83,6 +85,8 @@ If the fixed run still ends on `+max_turns+`, check these in order:
 . In the newest run's trace, select `+model_call_2+`. Its Inputs should hold the model's reply asking for `+find_part+`, with an `+id+`, followed by a `+role: tool+` message whose `+tool_call_id+` is that same `+id+`. If the `+role: tool+` message is missing, the fix isn't in `+agent.py+`.
 
 If the run stopped on its own but the answer looks wrong, look at the tool results. The `+check_stock+` call for the pump should use `+KI-CP-40817+`, the part number `+find_part+` returned, and show 3 in stock in Denver. If it used a different part number, check item 3 above. A second `+check_stock+` call, for the seal kit `+KI-SK-40233+`, is expected.
+
+If the trace in step 2 doesn't open, run `+!python payloads.py+` in a new cell. The `+request+` line in each block says how many messages that model call was sent.
 
 If the run ended on `+length+`, or the model endpoint timed out, the problem is the endpoint, not your fix. Run the step 5 cell again.
 
