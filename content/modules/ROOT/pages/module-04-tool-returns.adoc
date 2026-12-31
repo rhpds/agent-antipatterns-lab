@@ -11,7 +11,7 @@ endif::[]
 
 NOTE: You work through this module in its notebook. This page is your guide to it. link:{lab-workbench-url}/notebooks/module-04-tool-returns.ipynb[Open this module's notebook^] in a new browser tab, or find `notebooks/module-04-tool-returns.ipynb` in the *Notebook* tab on the right.
 
-The field engineer asks whether the K-600 high-pressure sensor is available at the Portland depot. Kestrel has no Portland depot, but the agent answers that the sensor isn't available there, as if it had checked.
+The field engineer is on a job in Portland and asks whether the K-600 high-pressure sensor is available at the Portland depot. They've assumed there is one, but Kestrel has no depot in Portland. The agent should say so. Instead it answers that the sensor isn't available there, as if it had checked, so the engineer could end up waiting for stock at a depot that doesn't exist.
 
 You'll find where the tool hides the problem and copy in tools that say what went wrong. Then you'll check that the agent tells the engineer the truth.
 
