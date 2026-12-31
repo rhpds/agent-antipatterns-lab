@@ -21,7 +21,7 @@ You've fixed four failures in Kestrel's agent:
 
 Before anyone relies on the agent, you need a quick way to check that those fixes still hold after something changes.
 
-You'll run five of the lab's questions as an automated check and read the verdicts. You'll also take away four questions to ask when someone says their own agent misbehaves. The check takes several minutes to run.
+You'll run five of the lab's questions as an automated check and read the verdicts. You'll also take away four questions to ask when someone says their own agent misbehaves. The check takes a few minutes to run.
 
 == What you'll do in the notebook
 

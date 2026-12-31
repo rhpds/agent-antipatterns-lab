@@ -299,14 +299,16 @@ def regression(name=None):
     run it records in MLflow, show its output, and link to that evaluation run."""
     import re
     import subprocess
-    command = ["python", "regression.py"] + (["--name", name] if name else [])
-    done = subprocess.run(command, cwd=AGENT, capture_output=True, text=True)
-    output = done.stdout + done.stderr
-    # Each case's trace link is printed before its verdict, so it reads as the previous
-    # case's. Leave those out: every case's trace is in the evaluation run, linked below.
-    keep = [line for line in output.splitlines()
-            if "View run" not in line and not line.startswith(("Evaluation in MLflow:", "Trace in MLflow:"))]
-    print("\n".join(keep))
+    # -u and reading line by line: each verdict shows as soon as its case finishes.
+    command = ["python", "-u", "regression.py"] + (["--name", name] if name else [])
+    output = ""
+    with subprocess.Popen(command, cwd=AGENT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) as run:
+        for line in run.stdout:
+            output += line
+            # Each case's trace link is printed before its verdict, so it reads as the previous
+            # case's. Leave those out: every case's trace is in the evaluation run, linked below.
+            if "View run" not in line and not line.startswith(("Evaluation in MLflow:", "Trace in MLflow:")):
+                print(line, end="", flush=True)
     global _seen_experiment
     seen = re.search(r"/experiments/(\w+)/(?:runs|evaluation-runs)\b", output)
     if seen:
