@@ -11,7 +11,9 @@ endif::[]
 
 NOTE: You work through this module in its notebook. This page is your guide to it. link:{lab-workbench-url}/notebooks/module-05-knowledge-search.ipynb[Open this module's notebook^] in a new browser tab, or find `notebooks/module-05-knowledge-search.ipynb` in the *Notebook* tab on the right.
 
-The agent answers a maintenance question by guessing. You give it a search tool over Kestrel's service bulletins, check its answer against the passages the search found, and see what it does when the bulletins don't cover a question.
+The field engineer is looking at a K-400 that shows fault F-21, and asks the agent what to do. The answer is in Kestrel's service bulletins, but the agent has no way to search them, so it makes one up.
+
+You'll give the agent a search tool and check its answer against the passages it found. Then you'll ask about something the bulletins don't cover, to see whether the agent says so.
 
 == What you'll do in the notebook
 
@@ -30,7 +32,7 @@ The agent answers a maintenance question by guessing. You give it a search tool 
 [%collapsible]
 ====
 
-The fault's name, "coolant loop pressure low", comes from SB-2024-102's _Symptom_ passage. The pump assembly KI-CP-40817 and seal kit KI-SK-40233 come from SB-2024-117's _Applies to_ passage, which lists the K-400s that seal bulletin covers and says nothing about F-21. Advice such as verifying coolant levels comes from no passage at all.
+The fault's name comes from SB-2024-102. The part numbers come from SB-2024-117, a seal bulletin that never mentions F-21. Advice such as checking coolant levels comes from no passage at all.
 
 ====
 
@@ -51,7 +53,7 @@ flowchart LR
   M -- "search_bulletins: a query the model writes" --> T["Retrieval tool"]
   T --> DB[("pgvector: Kestrel service bulletins")]
   DB --> T
-  T -- "passages with their source ids, in module 4's contract" --> M
+  T -- "passages with their source ids, in module 4's format" --> M
   M --> ANS["An answer that lists its sources"]
 ....
 
