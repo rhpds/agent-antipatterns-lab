@@ -11,7 +11,15 @@ endif::[]
 
 NOTE: You work through this module in its notebook. This page is your guide to it. link:{lab-workbench-url}/notebooks/module-06-running-it-for-real.ipynb[Open this module's notebook^] in a new browser tab, or find `notebooks/module-06-running-it-for-real.ipynb` in the *Notebook* tab on the right.
 
-The agent now has all four fixes. Before anyone relies on it, you need a quick way to check that it still does after something changes.
+You've fixed four failures in Kestrel's agent:
+
+[arabic]
+. *Its tool calls never ran* (module 2). The model server was set up with the wrong tool-call parser.
+. *It asked for the same tool over and over* (module 3). The loop never sent the tool's result back to the model.
+. *It reported a depot that doesn't exist as having no stock* (module 4). The tool hid the error.
+. *It made up an answer* (module 5). It had no way to search the service bulletins.
+
+Before anyone relies on the agent, you need a quick way to check that those fixes still hold after something changes.
 
 You'll run five of the lab's questions as an automated check and read the verdicts. You'll also take away a checklist of where to look first when someone says their own agent misbehaves. The check takes several minutes to run.
 
