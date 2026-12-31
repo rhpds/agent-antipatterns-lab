@@ -78,7 +78,7 @@ def test_without_tracing_the_regression_run_is_unchanged(work):
     work.repoint_to_validated()
     out = work.run("regression.py", "--name", "my-run").stdout
     assert len(printed(out)) == 5
-    assert "Report and checklist:" in out
+    assert "Report:" in out
     assert "mlflow" not in out.lower() and "evaluation" not in out.lower()
     assert list((work.path / "runs").glob("regression-*.md"))
 
@@ -88,5 +88,5 @@ def test_unreachable_mlflow_still_reports_every_case(work):
     run says the evaluation wasn't recorded."""
     work.repoint_to_validated()
     out = work.run("regression.py", env={"MLFLOW_TRACKING_URI": "http://127.0.0.1:9"}).stdout
-    assert len(printed(out)) == 5 and "Report and checklist:" in out
+    assert len(printed(out)) == 5 and "Report:" in out
     assert "The evaluation wasn't recorded in MLflow" in out

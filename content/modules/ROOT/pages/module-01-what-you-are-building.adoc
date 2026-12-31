@@ -11,7 +11,7 @@ endif::[]
 
 NOTE: You work through this module in its notebook. This page is your guide to it. link:{lab-workbench-url}/notebooks/module-01-what-you-are-building.ipynb[Open this module's notebook^] in a new browser tab, or find `notebooks/module-01-what-you-are-building.ipynb` in the *Notebook* tab on the right.
 
-You run the prototype agent once and look inside it in two ways: the raw request and response of each model call, and the run's trace in MLflow. Every later module comes back to these two: the payload and the trace.
+You run the prototype agent once and look inside it in two ways: the raw request and response of each model call, and the run's trace in MLflow. Later modules come back to these, mostly the trace.
 
 Some cells end with a question to think through before you go on. There's nothing to type or hand in, and the answer is in a collapsed block right under the question.
 

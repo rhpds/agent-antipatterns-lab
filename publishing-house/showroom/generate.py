@@ -57,6 +57,7 @@ def blocks(markdown, name="notebook"):
 
 SUCCESS = "**This is the module's success signal:**"
 QUESTION = "**Your read:**"
+LIST_ITEM = re.compile(r"(\d+\.|[-*]) ")
 DRAFT = "> **Prototype notebook.**"
 STEP = re.compile(r"^## (\d+)\. (.+)$")
 # The notebook's last line points to the next module; Antora's page navigation does that here.
@@ -102,6 +103,10 @@ def guide(notebook, name):
                 diagrams.append(block)
             elif block.startswith(QUESTION):
                 questions.append(block)
+            elif previous is not None and previous.startswith(QUESTION) and LIST_ITEM.match(block):
+                # A list straight after a question is part of it ("find two defects: 1. ... 2. ...").
+                questions[-1] += "\n\n" + block
+                continue
             elif block.startswith("<details"):
                 # An answer reveal belongs to the question right before it, and nothing else.
                 if previous is None or not previous.startswith(QUESTION):

@@ -10,7 +10,7 @@ model cut off before it finished its answer fails, whatever its check found. Wit
 the run is also recorded in MLflow as an evaluation: one row per case, with its trace and the
 same PASS, FAIL or SKIP and reason. A case that cannot apply yet (for example the retrieval
 cases before module 5) is reported SKIP; nothing blocks the rest.
-Writes runs/regression-<time>.md, including the symptom-to-layer checklist.
+Writes runs/regression-<time>.md, including four questions to ask about any agent.
 """
 import argparse
 import datetime
@@ -133,15 +133,19 @@ CASES = [
 ]
 
 CHECKLIST = """\
-## Symptom to layer
+## Four questions to ask about any agent
 
-| A customer says... | Look first at | Layer |
+**Before you blame the model, look at what it was given.**
+
+| When they say... | Ask | Then fix |
 |---|---|---|
-| The agent ignores its tools | How the model is served (tool-call parser), not the prompt | Model interface (module 2) |
-| It loops, or runs are expensive | Whether the loop appends tool results and reads the stop condition | Agent loop (module 3) |
-| It confidently reports work it did not do | Whether tool returns can express failure | Tool returns (module 4) |
-| It makes things up about their own data | Whether anything grounds it in a source | Knowledge search (module 5) |
-| Who can see what? | Whether tool access goes through a governed path on the platform | Governed tool access: the next step after this lab, with no hands-on module |
+| "It never uses its tools." | **Did the call go through?** | How the model is served, not the prompt |
+| "It does the same thing over and over." | **Did the result come back?** | The loop, so the model sees what the tool said |
+| "It said it was done. It wasn't." | **Did the tool tell the truth?** | The tool, so a failure looks like a failure |
+| "It makes things up." | **Where did it get that?** | What it can look up |
+
+And the one they'll ask next: **"Who can see what?"** That's governed tool access on the platform, the
+next step after this lab. There's no hands-on step for it here.
 
 Not tested by this regression set (the closing module's notebook says why): model and prompt
 regressions when a model version changes underneath a working agent, and cost behaviour under
@@ -186,7 +190,7 @@ def main(argv=None):
              "| Case | Check | Result | Evidence |", "|---|---|---|---|"]
     lines += [f"| {k} | {t} | {s} | {r} |" for k, t, s, r in rows]
     report.write_text("\n".join(lines) + "\n\n" + CHECKLIST)
-    print(f"Report and checklist: {report}")
+    print(f"Report: {report}")
 
     run_id = tracing.log_evaluation(args.name, {"endpoint": config["model"]["base_url"]}, traced,
                                     {"passed": counts["PASS"], "failed": counts["FAIL"], "skipped": counts["SKIP"]})

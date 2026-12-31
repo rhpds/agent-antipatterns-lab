@@ -43,9 +43,12 @@ def main():
         # A guide, not a copy: the code lives only in the notebook.
         assert not article.select(".listingblock, .literalblock"), f"{source.name}: the guide copies notebook code"
         steps = re.findall(r"^## \d+\. (.+)$", markdown, re.MULTILINE)
-        # Asciidoctor curls apostrophes; compare the plain text.
-        listed = [li.get_text(" ", strip=True).replace("\u2019", "'") for li in article.select(".olist li")]
-        assert [s.strip() for s in steps] == listed[:len(steps)], f"{source.name}: steps differ from the notebook"
+        # The steps are the list under "What you'll do in the notebook": an opening can have a
+        # numbered list of its own. Asciidoctor curls apostrophes; compare the plain text.
+        (heading,) = [h for h in article.select("h2")
+                      if h.get_text().replace("\u2019", "'") == "What you'll do in the notebook"]
+        listed = [li.get_text(" ", strip=True).replace("\u2019", "'") for li in heading.parent.select(".olist li")]
+        assert [s.strip() for s in steps] == listed, f"{source.name}: steps differ from the notebook"
         assert len(article.select(".mermaid")) == markdown.count("```mermaid"), f"{source.name}: missing diagrams"
         answers = markdown.count("<details")
         diagrams = 1 if "```mermaid" in markdown else 0

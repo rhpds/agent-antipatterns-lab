@@ -149,4 +149,4 @@ def test_regression_reports_per_case_on_each_state(work):
     assert "3 passed, 0 failed, 2 skipped" in mid          # the retrieval cases skip, do not block
     assert "SKIP  m5 " in mid and "PASS  m3 " in mid
     report = next((work.path / "runs").glob("regression-*.md")).read_text()
-    assert "Symptom to layer" in report
+    assert "Four questions to ask about any agent" in report

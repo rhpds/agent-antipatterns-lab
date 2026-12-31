@@ -36,7 +36,7 @@ Each module page is a short guide to its notebook. The participant works in the 
 
 - the title, and the opening paragraph under it (what the module covers);
 - the numbered step headings (`## 1. ...`), as a list;
-- every `**Your read:**` question, with its `<details>` answer as a collapsible block;
+- every `**Your read:**` question (a list right after the question counts as part of it), with its `<details>` answer as a collapsible block;
 - the `**This is the module's success signal:**` paragraph, as "How you know it worked";
 - the Mermaid diagrams, in one collapsible block, because a diagram can show the fix;
 - a `## Where to go next` section, if the notebook has one, as it stands;
