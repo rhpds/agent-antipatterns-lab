@@ -84,11 +84,13 @@ If the fixed run still ends on `+max_turns+`, check these in order:
 . If you ran the reset cell again after step 4, it put the broken loop back. Run the step 4 cell, then the step 5 cell.
 . In the newest run's trace, select `+model_call_2+`. Its Inputs should hold the model's reply asking for `+find_part+`, with an `+id+`, followed by a `+role: tool+` message whose `+tool_call_id+` is that same `+id+`. If the `+role: tool+` message is missing, the fix isn't in `+agent.py+`.
 
+If `+ended by+` is `+stop+` but `+turns+` is 4, the model checked the two parts' stock on separate turns. That's fine.
+
 If the run stopped on its own but the answer looks wrong, look at the tool results. The `+check_stock+` call for the pump should use `+KI-CP-40817+`, the part number `+find_part+` returned, and show 3 in stock in Denver. If it used a different part number, check item 3 above. A second `+check_stock+` call, for the seal kit `+KI-SK-40233+`, is expected.
 
 If the trace in step 2 doesn't open, run `+!python payloads.py+` in a new cell. The `+request+` line in each block says how many messages that model call was sent.
 
-If the run ended on `+length+`, the model's reply was cut off. If the model endpoint timed out, the endpoint is the problem. Neither is your fix. Run the step 5 cell again.
+If the run ended on `+length+`, the model's reply was cut off. If the model endpoint timed out, the endpoint is the problem. Neither means your fix is wrong. Run the step 5 cell again.
 
 If a cell says `+No such file or directory+` or `+name 'lab' is not defined+`, the kernel has restarted. Run the first code cell again. It loads `+lab+` and moves into `+agent/+`. Then run the cell that failed.
 
