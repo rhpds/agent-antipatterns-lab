@@ -11,7 +11,9 @@ endif::[]
 
 NOTE: You work through this module in its notebook. This page is your guide to it. link:{lab-workbench-url}/notebooks/module-04-tool-returns.ipynb[Open this module's notebook^] in a new browser tab, or find `notebooks/module-04-tool-returns.ipynb` in the *Notebook* tab on the right.
 
-A stock check for a depot that doesn't exist comes back looking like "no stock". The agent then answers with confidence. You'll find the code that turns the failure into an empty result. Then you copy in tools whose results say what went wrong, and check that the agent tells the user.
+The field engineer asks whether the K-600 high-pressure sensor is available at the Portland depot. Kestrel has no Portland depot, but the agent answers that the sensor isn't available there, as if it had checked.
+
+You'll find where the tool hides the problem and copy in tools that say what went wrong. Then you'll check that the agent tells the engineer the truth.
 
 == What you'll do in the notebook
 
@@ -36,9 +38,9 @@ A stock check for a depot that doesn't exist comes back looking like "no stock".
 ====
 
 [arabic]
-. `+check_stock+` doesn't recognise Portland, so `+depot_name+` is `+None+`. The `+if depot_name and ...+` line then never filters by depot, so the tool keeps the part's stock at every depot.
-. The K-600 sensor, `+KI-HS-60233+` (from `+find_part+` in step 2), isn't in `+stock.json+` at all, so no depot has a row for it. Ask about a part that is in stock, such as the K-400 coolant pump assembly, `+KI-CP-40817+`, and the result for Portland would hold Denver's and Chicago's stock.
-. `+run_tool+` catches every error and returns `+{"results": []}+`. A wrong argument, an unknown tool, a part number that isn't Kestrel's and a data file it can't read all come back looking like an empty search.
+. It doesn't recognise Portland, so it skips the depot filter and looks at every depot.
+. No depot has the sensor in `+stock.json+`, so nothing matches.
+. Any error at all. `+run_tool+` catches every error and returns `+{"results": []}+`, so a wrong argument or a data file it can't read looks like an empty search too.
 
 So the model can't tell "nothing in stock" from "that depot doesn't exist".
 
@@ -101,7 +103,7 @@ flowchart TB
 
 If Portland's `+check_stock+` still returns `+{"results": []}+` with no `+category+`, the new files aren't in place. Look at the output of step 3's copy cell: it should list both `+tools.py+` and `+agent.py+`. If it doesn't, or if you ran the reset again after copying, run step 3's copy cell again, then step 4.
 
-If `+check_stock+` returns `+bad_request+` but the answer still says the sensor is out of stock or unavailable at Portland, the success signal isn't met: the tool reported the problem, and the model didn't pass it on. Check that the `+agent.py+` comparison in step 3 showed the added lines, then run step 4 once more. The model's wording can vary between runs. If it still says out of stock, make a note of it and carry on: module 5 starts from its own reset, with this module's fix in place.
+If `+check_stock+` returns `+bad_request+` but the answer still says the sensor is out of stock or unavailable at Portland, the success signal isn't met: the tool reported the problem, and the model didn't pass it on. Check that the output of step 3's copy cell lists `+agent.py+`, then run step 4 once more. The model's wording can vary between runs. If it still says out of stock, make a note of it and carry on: module 5 starts from its own reset, with this module's fix in place.
 
 If a cell says something like `+module 'labnb' has no attribute ...+`, which can happen after the lab files are updated, choose *Kernel > Restart Kernel* and run the notebook again from the first cell.
 
