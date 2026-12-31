@@ -32,7 +32,7 @@ You'll give the agent a search tool and check its answer against the passages it
 [%collapsible]
 ====
 
-The fault's name comes from SB-2024-102. The part numbers come from SB-2024-117, a seal bulletin that never mentions F-21. Advice such as checking coolant levels comes from no passage at all.
+The fault's name comes from SB-2024-102. The part numbers come from SB-2024-117, a seal bulletin that never mentions F-21. Advice such as checking coolant levels or looking for blockages comes from no passage at all.
 
 ====
 
