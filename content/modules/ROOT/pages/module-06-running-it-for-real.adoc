@@ -61,8 +61,6 @@ Tool returns (module 4). It's the "confidently reports work it did not do" row: 
 |Who can see what? |Whether tool access goes through a governed path on the platform |Governed tool access: the next step after this lab, with no hands-on module
 |===
 
-The last row is a question, not a complaint. The notebook explains it after the report.
-
 ====
 
 == How you know it worked
