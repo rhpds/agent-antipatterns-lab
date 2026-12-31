@@ -24,6 +24,10 @@ from test_knowledge_and_regression import pg  # noqa: F401  (a pytest fixture)
 NOTEBOOK = REPO / "notebooks" / "module-06-running-it-for-real.ipynb"
 STRETCH = " (stretch goal)"
 CASES = ["m1", "m3", "m4", "m5", "m5-miss"]
+# The checklist's question for each failure, in the order of the modules that fix them (2 to 5),
+# and a word that has to be in what the row says to fix.
+QUESTIONS_TO_ASK = [("**Did the call go through?**", "served"), ("**Did the result come back?**", "loop"),
+                    ("**Did the tool tell the truth?**", "tool"), ("**Where did it get that?**", "look up")]
 # What a setup step would look like: connecting the agent to something, registering a tool,
 # or editing its configuration.
 SETUP = re.compile(r"gateway|regist|connect|config\.toml|write_text|LAB_[A-Z_]+_URL|tool_list", re.IGNORECASE)
@@ -130,7 +134,7 @@ def regression_lines(out):
 
 def checklist_rows(markdown):
     """The symptom-to-layer table's rows, as lists of cells, header and divider left out."""
-    start = markdown.index("| A customer says...")
+    start = markdown.index("| When they say...")
     rows = []
     for line in markdown[start:].splitlines()[2:]:
         if not line.startswith("|"):
@@ -156,7 +160,7 @@ def test_the_closing_module_checks_every_fix_in_one_run(closing, capsys):
     for case, (status, reason) in verdicts.items():
         assert f"| {case} |" in report and f"| {status} | {reason} |" in report
     assert "## Symptom to layer" in report
-    assert len(checklist_rows(report)) == 5
+    assert len(checklist_rows(report)) == 4             # one row per failure the lab fixed
 
 
 def test_the_closing_module_needs_no_setup_of_its_own(closing, capsys):
@@ -217,16 +221,22 @@ def test_the_checklist_names_where_tool_access_is_governed(regression, tmp_path,
     capsys.readouterr()
     report = next(tmp_path.glob("regression-*.md")).read_text()
     rows = checklist_rows(report)
-    (governed,) = [r for r in rows if r[0] == "Who can see what?"]
-    symptom, look_first, layer = governed
-    assert "governed" in look_first and "platform" in look_first
-    assert "next step" in layer and "no hands-on" in layer
-    assert not re.search(r"\(module \d\)", layer)          # no module of the lab teaches it
-    # Every other row points at the module that fixed it.
-    assert [re.search(r"\(module (\d)\)", r[2]).group(1) for r in rows if r is not governed] == ["2", "3", "4", "5"]
+    # One row per failure, in the order of the modules that fixed them.
+    assert [question for _, question, _ in rows] == [question for question, _ in QUESTIONS_TO_ASK]
+    assert all(word in fix for (_, _, fix), (_, word) in zip(rows, QUESTIONS_TO_ASK))
+    # "Who can see what?" isn't a failure, so it's a line of its own under the table.
+    assert not [r for r in rows if "Who can see what?" in " ".join(r)]
+    (governed,) = [p for p in report.split("\n\n") if "Who can see what?" in p]
+    assert report.index(governed) > report.index("| When they say...")
+    line = " ".join(governed.split())
+    assert "governed tool access on the platform" in line
+    assert "next step" in line and "no hands-on" in line
+    assert not re.search(r"module \d", line)               # no module of the lab teaches it
     # The notebook's copy of the checklist is the report's, and no step of the module works on it.
-    answer = next(text(c) for c in cells() if "| A customer says..." in text(c))
+    answer = next(text(c) for c in cells() if "| When they say..." in text(c))
     assert checklist_rows(answer) == rows
+    assert governed in answer
+    assert "in the order of modules 2 to 5" in NOTEBOOK.read_text()
     for heading, section in sections():
         if re.match(r"## \d+\. ", heading):
             assert not re.search(r"gateway|tool access", heading, re.IGNORECASE), heading

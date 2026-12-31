@@ -49,17 +49,20 @@ The answer. The search found the right bulletin, and the model left the citation
 [%collapsible]
 ====
 
-Tool returns (module 4). It's the "confidently reports work it did not do" row: check whether the ordering tool's result can say that it failed. In module 4, an unknown depot came back looking like "no stock" until the tool returned `+bad_request+`. Here's the whole checklist:
+Tool returns (module 4). They said it was done and it wasn't, so ask: did the tool tell the truth? Check whether the ordering tool's result can say that it failed. In module 4, an unknown depot came back looking like "no stock" until the tool returned `+bad_request+`. Here's the whole checklist:
+
+*Before you blame the model, look at what it was given.*
 
 [width="100%",cols="34%,33%,33%",options="header",]
 |===
-|A customer says... |Look first at |Layer
-|The agent ignores its tools |How the model is served (tool-call parser), not the prompt |Model interface (module 2)
-|It loops, or runs are expensive |Whether the loop appends tool results and reads the stop condition |Agent loop (module 3)
-|It confidently reports work it did not do |Whether tool returns can express failure |Tool returns (module 4)
-|It makes things up about their own data |Whether anything grounds it in a source |Knowledge search (module 5)
-|Who can see what? |Whether tool access goes through a governed path on the platform |Governed tool access: the next step after this lab, with no hands-on module
+|When they say... |Ask |Then fix
+|"It never uses its tools." |*Did the call go through?* |How the model is served, not the prompt
+|"It does the same thing over and over." |*Did the result come back?* |The loop, so the model sees what the tool said
+|"It said it was done. It wasn't." |*Did the tool tell the truth?* |The tool, so a failure looks like a failure
+|"It makes things up." |*Where did it get that?* |What it can look up
 |===
+
+And the one they'll ask next: *"Who can see what?"* That's governed tool access on the platform, the next step after this lab. There's no hands-on step for it here.
 
 ====
 
