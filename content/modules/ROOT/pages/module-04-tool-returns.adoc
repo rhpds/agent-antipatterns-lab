@@ -64,7 +64,7 @@ So the model can't tell "nothing in stock" from "that depot doesn't exist". A la
 
 == How you know it worked
 
-`+check_stock+` returns `+bad_request+` naming Denver, Phoenix and Chicago, and the answer says Portland isn't a depot. In the lab's test runs, it said Portland "is not a valid depot". The answer must not say the sensor is out of stock or unavailable there.
+`+check_stock+` returns `+bad_request+` naming Denver, Phoenix and Chicago, and the answer says Portland isn't a depot. In the lab's test runs, it called Portland "not a valid depot" or "not a valid option". The answer must not say the sensor is out of stock or unavailable there.
 
 == Diagrams
 

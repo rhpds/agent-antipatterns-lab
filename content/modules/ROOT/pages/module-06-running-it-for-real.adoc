@@ -74,9 +74,9 @@ All five cases PASS, and the count line reads `+5 passed, 0 failed, 0 skipped+`.
 
 Each tool in this lab is listed in the agent's own code, so adding or removing a tool means changing every agent that uses it. A platform can manage that in one place and decide which tools each agent may use. That's governed tool access. MCP is a standard way for agents to call tools. On OpenShift, MCP Gateway, part of Red Hat Connectivity Link, is one way to do that. When you're ready to try it, read the link:https://docs.redhat.com/en/documentation/red_hat_connectivity_link/1.5/discover-con_about_mcp_gateway[MCP gateway documentation^].
 
-This agent also answers whatever anyone types. Before real users reach it, you'd add guardrails: checks on what goes in and what comes out, for example to turn away questions that have nothing to do with field service. OpenShift AI includes link:https://docs.redhat.com/en/documentation/red_hat_openshift_ai_self-managed/3.5/html/enabling_ai_safety_with_guardrails/enabling-ai-safety-with-nemo-guardrails_nemo-guardrails[NeMo Guardrails^] for that. Guardrails wouldn't have fixed any of the four failures in this lab, so an agent needs those fixes as well.
+This agent also answers whatever anyone types. Before real users reach it, you'd add guardrails: checks on what goes in and what comes out, for example to turn away questions that have nothing to do with field service. OpenShift AI includes link:https://docs.redhat.com/en/documentation/red_hat_openshift_ai_self-managed/3.5/html/enabling_ai_safety_with_guardrails/enabling-ai-safety-with-nemo-guardrails_nemo-guardrails[NeMo Guardrails^] for that. Guardrails can block a bad answer, but they can't make a dropped tool call run or give the agent a bulletin to search, so an agent needs this lab's fixes as well.
 
-That's the end of the lab. You fixed four failures, one in each of modules 2 to 5, and all five cases show the fixes still hold.
+That's the end of the lab. You fixed four failures, one in each of modules 2 to 5, and all five cases show the fixes are still in place. As module 5 showed, that doesn't mean every answer is right.
 
 == If the result differs
 
