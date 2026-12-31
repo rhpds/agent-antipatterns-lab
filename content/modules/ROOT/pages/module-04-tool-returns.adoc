@@ -13,14 +13,14 @@ NOTE: You work through this module in its notebook. This page is your guide to i
 
 The field engineer is on a job in Portland and asks whether the K-600 high-pressure sensor is available at the Portland depot. They've assumed there is one, but Kestrel has no depot in Portland. The agent should say so. Instead it answers that the sensor isn't available there, as if it had checked, so the engineer could end up waiting for stock at a depot that doesn't exist.
 
-You'll find where the tool hides the problem and copy in tools that say what went wrong. Then you'll check that the agent tells the engineer the truth.
+The agent gets its stock information from a tool, a small Python function it can call. You'll find where that tool hides the problem, then replace it with a version that says what went wrong. Then you'll check that the agent tells the engineer the truth.
 
 == What you'll do in the notebook
 
 [arabic]
 . Ask about a depot that doesn't exist
 . Read what the tool returned
-. Copy in tools that say what went wrong
+. Replace the tools with ones that say what went wrong
 . Ask about Portland again with the new tools
 . Compare with a depot that has no stock (stretch goal)
 
@@ -101,9 +101,9 @@ flowchart TB
 [%collapsible]
 ====
 
-If Portland's `+check_stock+` still returns `+{"results": []}+` with no `+category+`, the new files aren't in place. Run step 3's copy cell again, check that its output lists `+tools.py+`, then run step 4.
+If Portland's `+check_stock+` still returns `+{"results": []}+` with no `+category+`, the new files aren't in place. Run the first cell of step 3 again, check that its output lists `+tools.py+`, then run step 4.
 
-If `+check_stock+` returns `+bad_request+` but the answer still says the sensor is out of stock or unavailable at Portland, the success signal isn't met: the tool reported the problem, and the model didn't pass it on. Run step 3's copy cell again, then step 4. The model's wording can vary between runs. If it still says out of stock, make a note of it and carry on: module 5 starts from its own reset, with this module's fix in place.
+If `+check_stock+` returns `+bad_request+` but the answer still says the sensor is out of stock or unavailable at Portland, the success signal isn't met: the tool reported the problem, and the model didn't pass it on. Run the first cell of step 3 again, then step 4. The model's wording can vary between runs. If it still says out of stock, make a note of it and carry on: module 5 starts from its own reset, with this module's fix in place.
 
 If a cell says something like `+module 'labnb' has no attribute ...+`, which can happen after the lab files are updated, choose *Kernel > Restart Kernel* and run the notebook again from the first cell.
 
