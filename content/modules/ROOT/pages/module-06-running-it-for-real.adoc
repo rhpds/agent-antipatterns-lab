@@ -20,7 +20,7 @@ You'll run five of the lab's questions as an automated check and read the verdic
 [arabic]
 . Run the regression set
 . Read the verdicts
-. Match a customer's complaint to where you'd look
+. Use what you learned on another agent
 . Find the evaluation run in MLflow (stretch goal)
 
 == Questions to think about
@@ -35,7 +35,7 @@ The answer. The search found the right bulletin, and the model left the citation
 
 ====
 
-*Your read:* before you read the report, try this. A customer's agent can place orders, which yours can't. It told a customer it had ordered a part, but no order was placed. Which of your fixes would you check first: module 2's model interface, module 3's agent loop, module 4's tool returns or module 5's knowledge search?
+*Your read:* before you read the report, try this. A customer has an agent that can place orders, which Kestrel's can't. The agent said it had ordered a part, but no order was placed. Which of the four fixes would you check first: module 2's model interface, module 3's agent loop, module 4's tool returns or module 5's knowledge search?
 
 .Check your answer
 [%collapsible]
